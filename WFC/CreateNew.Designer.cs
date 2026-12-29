@@ -30,6 +30,7 @@
         {
             listView1 = new ListView();
             columnHeader1 = new ColumnHeader();
+            columnHeader2 = new ColumnHeader();
             button1 = new Button();
             button2 = new Button();
             SuspendLayout();
@@ -37,17 +38,24 @@
             // listView1
             // 
             listView1.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-            listView1.Columns.AddRange(new ColumnHeader[] { columnHeader1 });
+            listView1.Columns.AddRange(new ColumnHeader[] { columnHeader1, columnHeader2 });
             listView1.Location = new Point(12, 32);
             listView1.Name = "listView1";
             listView1.Size = new Size(451, 353);
             listView1.TabIndex = 0;
             listView1.UseCompatibleStateImageBehavior = false;
             listView1.View = View.Details;
+            listView1.DoubleClick += listView1_DoubleClick;
             // 
             // columnHeader1
             // 
             columnHeader1.Text = "Type";
+            columnHeader1.Width = 150;
+            //
+            // columnHeader2
+            //
+            columnHeader2.Text = "Description";
+            columnHeader2.Width = 280;
             // 
             // button1
             // 
@@ -72,6 +80,8 @@
             button2.TabIndex = 2;
             button2.Text = "Create";
             button2.UseVisualStyleBackColor = true;
+            button2.DialogResult = DialogResult.None;
+            button2.Click += createButton_Click;
             // 
             // CreateNew
             // 
@@ -90,6 +100,7 @@
 
         private ListView listView1;
         private ColumnHeader columnHeader1;
+        private ColumnHeader columnHeader2;
         private Button button1;
         private Button button2;
     }

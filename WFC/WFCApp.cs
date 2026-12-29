@@ -1,16 +1,28 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-namespace WFC
+﻿namespace WFC
 {
     public abstract class WFCApp
     {
+        private readonly List<WFCDocTemplate> docTemplates = new();
+
         public abstract bool InitInstance();
-        public void AddDocTemplate<D, V>(WFCDocTemplate<D, V> docTemplate) where D : WFCDocument where V : WFCView
+
+        public IReadOnlyList<WFCDocTemplate> DocTemplates => docTemplates.AsReadOnly();
+
+        public void AddDocTemplate(WFCDocTemplate docTemplate)
         {
-            // Implementation for adding a document template
-            throw new NotImplementedException();
+            ArgumentNullException.ThrowIfNull(docTemplate);
+            if (docTemplates.Contains(docTemplate))
+                throw new InvalidOperationException("The document template has already been registered.");
+            docTemplates.Add(docTemplate);
+        }
+
+        public bool Run()
+        {
+            if (!InitInstance())
+                return false;
+
+            Application.Run(new WFCFrame { App = this });
+            return true;
         }
     }
 }
