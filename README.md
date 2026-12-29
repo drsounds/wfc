@@ -30,8 +30,8 @@ dotnet run --project WFC.Example/WFC.Example.csproj
 
 In the application, select **File > New**, choose the example document, and
 type some text. Use **File > Save** to save it and **File > Open** to load it
-again. The asterisk in the tab indicates unsaved changes. New, Open, Save, and
-Save As are implemented; other menu items are not necessarily functional.
+again. The asterisk in the tab indicates unsaved changes. The example also
+supports Undo, Redo, Cut, Copy, Paste, Print, and Print Preview.
 
 ## Tutorial: create a text document
 
@@ -122,6 +122,22 @@ public class TextView : WFCView
 The template attaches the document to the view. After an edit, mark the
 document modified and notify other views; passing `this` excludes the sender.
 The guard prevents a refresh from being mistaken for a user edit.
+
+### View commands and printing
+
+The frame routes edit commands to the selected tab's `WFCView`. Override
+`CanUndo`, `CanRedo`, `CanCut`, `CanCopy`, and `CanPaste` and the corresponding
+`Undo`, `Redo`, `Cut`, `Copy`, and `Paste` methods to expose the operations
+your view supports. The default implementations disable these commands.
+The view is responsible for updating the document and notifying other views
+when an operation changes its contents.
+
+To support Print and Print Preview, override `CanPrint` and
+`CreatePrintDocument`. Return a new `System.Drawing.Printing.PrintDocument`
+configured with the view's `PrintPage` handler; set `HasMorePages` when
+additional pages remain and reset pagination in `BeginPrint`. The frame disposes
+the returned document after printing or previewing it. Both commands use the
+same rendering implementation. See `ExampleView` for an implementation.
 
 ### 3. Register the template and start the application
 
