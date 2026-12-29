@@ -29,7 +29,7 @@ Save As are implemented; other menu items are not necessarily functional.
 Create a Windows Forms project targeting `net10.0-windows` and add a project
 reference to `WFC/WFC.csproj`. The following snippets use implicit usings, as
 enabled in the example project. The complete working version is in
-[WFC.Example](WFC.Example).
+[WFC.Example](https://github.com/drsounds/windows-forms-classes/tree/HEAD/WFC.Example).
 
 ### 1. Define and serialize the document
 
@@ -168,4 +168,4 @@ and builds this guide and the API reference; generated files are not tracked.
 
 ## License
 
-WFC is available under the [MIT License](LICENSE.txt).
+WFC is available under the [MIT License](https://github.com/drsounds/windows-forms-classes/blob/HEAD/LICENSE.txt).

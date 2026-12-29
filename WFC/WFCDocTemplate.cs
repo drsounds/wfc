@@ -1,12 +1,18 @@
 namespace WFC
 {
+    /// <summary>Describes a document type and creates, opens, and saves its documents and views.</summary>
     public abstract class WFCDocTemplate
     {
         private string fileExtension = ".wfc";
 
+        /// <summary>Gets or sets the document type's icon.</summary>
         public required Icon Icon { get; set; }
+        /// <summary>Gets or sets the document type's title.</summary>
         public required string Title { get; set; }
+        /// <summary>Gets or sets the description shown when creating a document.</summary>
         public required string Description { get; set; }
+        /// <summary>Gets or sets the file extension, including its leading dot.</summary>
+        /// <remarks>The default is .wfc. The setter accepts an optional dot followed by letters and digits.</remarks>
         public string FileExtension
         {
             get => fileExtension;
@@ -20,23 +26,42 @@ namespace WFC
             }
         }
 
+        /// <summary>Gets whether the frame may display multiple documents for this template.</summary>
         public virtual bool SupportsMultipleDocuments => true;
 
+        /// <summary>Creates a new document.</summary>
+        /// <returns>The created document.</returns>
         public abstract WFCDocument CreateDocument();
+        /// <summary>Creates a view for a document.</summary>
+        /// <param name="document">The document to display.</param>
+        /// <returns>The created view.</returns>
         public abstract WFCView CreateView(WFCDocument document);
+        /// <summary>Loads a document from a file.</summary>
+        /// <param name="filePath">The path to load.</param>
+        /// <returns>The loaded document.</returns>
         public abstract WFCDocument OpenDocument(string filePath);
+        /// <summary>Saves a document to a file.</summary>
+        /// <param name="document">The document to save.</param>
+        /// <param name="filePath">The destination path.</param>
         public abstract void SaveDocument(WFCDocument document, string filePath);
 
+        /// <summary>Gets the file-dialog filter for this document type.</summary>
         public string FileFilter => $"{Title.Replace('|', ',')} (*{FileExtension})|*{FileExtension}";
     }
 
+    /// <summary>Creates and serializes a document/view pair using factories or parameterless constructors.</summary>
+    /// <typeparam name="D">The document type.</typeparam>
+    /// <typeparam name="V">The view type.</typeparam>
     public class WFCDocTemplate<D, V> : WFCDocTemplate
         where D : WFCDocument
         where V : WFCView
     {
+        /// <summary>Gets or sets an optional factory for new documents.</summary>
         public Func<D>? DocumentFactory { get; set; }
+        /// <summary>Gets or sets an optional factory for new views.</summary>
         public Func<V>? ViewFactory { get; set; }
 
+        /// <inheritdoc />
         public override WFCDocument CreateDocument()
         {
             D document = DocumentFactory?.Invoke()
@@ -46,6 +71,7 @@ namespace WFC
             return document;
         }
 
+        /// <inheritdoc />
         public override WFCView CreateView(WFCDocument document)
         {
             if (document is not D typedDocument)
@@ -58,6 +84,7 @@ namespace WFC
             return view;
         }
 
+        /// <inheritdoc />
         public override WFCDocument OpenDocument(string filePath)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
@@ -72,6 +99,7 @@ namespace WFC
             return document;
         }
 
+        /// <inheritdoc />
         public override void SaveDocument(WFCDocument document, string filePath)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(filePath);

@@ -1,11 +1,15 @@
 ﻿namespace WFC
 {
+    /// <summary>Displays registered document templates for the user to select.</summary>
     public partial class CreateNew : Form
     {
+        /// <summary>Initializes an empty template selection dialog.</summary>
         public CreateNew() : this(Array.Empty<WFCDocTemplate>())
         {
         }
 
+        /// <summary>Initializes a template selection dialog.</summary>
+        /// <param name="templates">The templates to display.</param>
         public CreateNew(IEnumerable<WFCDocTemplate> templates)
         {
             InitializeComponent();
@@ -20,6 +24,7 @@
                 listView1.Items[0].Selected = true;
         }
 
+        /// <summary>Gets the selected template after the user confirms the dialog.</summary>
         public WFCDocTemplate? SelectedTemplate { get; private set; }
 
         private void createButton_Click(object? sender, EventArgs e)
