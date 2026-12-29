@@ -15,6 +15,7 @@
         {
             if (disposing && (components != null))
             {
+                Document = null!;
                 components.Dispose();
             }
             base.Dispose(disposing);

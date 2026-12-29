@@ -11,17 +11,34 @@ namespace WFC
 {
     public partial class WFCView : UserControl
     {
+        private WFCDocument? document;
+
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         [AllowNull]
-        public WFCDocument Document { get; set; }
+        public WFCDocument Document
+        {
+            get => document!;
+            set
+            {
+                if (ReferenceEquals(document, value))
+                    return;
+
+                document?.Views.Remove(this);
+                document = value;
+                if (document is not null && !document.Views.Contains(this))
+                    document.Views.Add(this);
+            }
+        }
+
         public WFCView()
         {
             InitializeComponent();
         }
 
-        private void WFCView_Load(object sender, EventArgs e)
+        public virtual void OnUpdate(WFCDocument document, object? hint)
         {
-
         }
+
+        private void WFCView_Load(object sender, EventArgs e) { }
     }
 }

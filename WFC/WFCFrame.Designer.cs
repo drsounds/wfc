@@ -125,6 +125,7 @@
             openToolStripMenuItem.ShortcutKeys = Keys.Control | Keys.O;
             openToolStripMenuItem.Size = new Size(195, 22);
             openToolStripMenuItem.Text = "Open";
+            openToolStripMenuItem.Click += openToolStripMenuItem_Click;
             // 
             // saveToolStripMenuItem
             // 
@@ -132,6 +133,7 @@
             saveToolStripMenuItem.ShortcutKeys = Keys.Control | Keys.S;
             saveToolStripMenuItem.Size = new Size(195, 22);
             saveToolStripMenuItem.Text = "Save";
+            saveToolStripMenuItem.Click += saveToolStripMenuItem_Click;
             // 
             // saveAsToolStripMenuItem
             // 
@@ -163,6 +165,7 @@
             exitToolStripMenuItem.Name = "exitToolStripMenuItem";
             exitToolStripMenuItem.ShortcutKeys = Keys.Alt | Keys.F4;
             exitToolStripMenuItem.Size = new Size(195, 22);
+            exitToolStripMenuItem.Click += (sender, e) => Close();
             exitToolStripMenuItem.Text = "Exit";
             // 
             // editToolStripMenuItem
@@ -185,7 +188,6 @@
             readyToolStripMenuItem.ShortcutKeys = Keys.Control | Keys.Shift | Keys.Z;
             readyToolStripMenuItem.Size = new Size(179, 22);
             readyToolStripMenuItem.Text = "Ready";
-            readyToolStripMenuItem.Click += copyToolStripMenuItem_Click;
             // 
             // pasteToolStripMenuItem
             // 
@@ -278,16 +280,7 @@
             ResumeLayout(false);
         }
 
-        private void copyToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            throw new NotImplementedException();
-        }
-
         private void WFCFrame_Load(object sender, EventArgs e)
-        {
-        }
-
-        private void saveAsToolStripMenuItem_Click(object sender, EventArgs e)
         {
         }
 
