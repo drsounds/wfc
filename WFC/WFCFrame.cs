@@ -3,7 +3,7 @@ using System.Drawing.Printing;
 
 namespace WFC
 {
-    /// <summary>Hosts document views in tabs and provides document file commands.</summary>
+    /// <summary>Hosts document views in tabs or MDI child windows and provides document file commands.</summary>
     public partial class WFCFrame : Form
     {
         private readonly TabControl documentTabs = new() { Dock = DockStyle.Fill };
@@ -14,14 +14,42 @@ namespace WFC
         public required WFCApp App { get; set; }
 
         /// <summary>Initializes the frame.</summary>
-        public WFCFrame()
+        public WFCFrame() : this(false)
+        {
+        }
+
+        /// <summary>Initializes the frame with tabbed or MDI document hosting.</summary>
+        /// <param name="useMdi">Whether to host documents in MDI child windows.</param>
+        public WFCFrame(bool useMdi)
         {
             InitializeComponent();
-            tableLayoutPanel1.Dock = DockStyle.Fill;
-            tableLayoutPanel1.SetColumnSpan(documentTabs, tableLayoutPanel1.ColumnCount);
-            tableLayoutPanel1.SetRowSpan(documentTabs, tableLayoutPanel1.RowCount);
-            tableLayoutPanel1.Controls.Add(documentTabs, 0, 0);
-            documentTabs.SelectedIndexChanged += documentTabs_SelectedIndexChanged;
+            if (useMdi)
+            {
+                toolStripContainer1.TopToolStripPanel.Controls.Remove(menuStrip1);
+                toolStripContainer1.TopToolStripPanel.Controls.Remove(toolStrip1);
+                Controls.Remove(toolStripContainer1);
+                toolStripContainer1.Dispose();
+                menuStrip1.Dock = DockStyle.Top;
+                toolStrip1.Dock = DockStyle.Top;
+                Controls.Add(toolStrip1);
+                Controls.Add(menuStrip1);
+                IsMdiContainer = true;
+                Controls.OfType<MdiClient>().First().SendToBack();
+                menuStrip1.MdiWindowListItem = windowToolStripMenuItem;
+                windowToolStripMenuItem.DropDownItems.Add("Cascade", null, (_, _) => LayoutMdi(MdiLayout.Cascade));
+                windowToolStripMenuItem.DropDownItems.Add("Tile Horizontally", null, (_, _) => LayoutMdi(MdiLayout.TileHorizontal));
+                windowToolStripMenuItem.DropDownItems.Add("Tile Vertically", null, (_, _) => LayoutMdi(MdiLayout.TileVertical));
+                windowToolStripMenuItem.DropDownItems.Add("Arrange Icons", null, (_, _) => LayoutMdi(MdiLayout.ArrangeIcons));
+                MdiChildActivate += (_, _) => UpdateWindowTitle();
+            }
+            else
+            {
+                tableLayoutPanel1.Dock = DockStyle.Fill;
+                tableLayoutPanel1.SetColumnSpan(documentTabs, tableLayoutPanel1.ColumnCount);
+                tableLayoutPanel1.SetRowSpan(documentTabs, tableLayoutPanel1.RowCount);
+                tableLayoutPanel1.Controls.Add(documentTabs, 0, 0);
+                documentTabs.SelectedIndexChanged += documentTabs_SelectedIndexChanged;
+            }
             ToolStripMenuItem preview = new("Print Preview");
             fileToolStripMenuItem.DropDownItems.Insert(fileToolStripMenuItem.DropDownItems.IndexOf(printToolStripMenuItem) + 1, preview);
             printToolStripMenuItem.Click += (_, _) => PrintActiveView(false);
@@ -36,8 +64,9 @@ namespace WFC
             editToolStripMenuItem.DropDownOpening += (_, _) => UpdateEditCommands();
         }
 
-        private WFCDocument? ActiveDocument => documentTabs.SelectedTab?.Tag as WFCDocument;
-        private WFCView? ActiveView => documentTabs.SelectedTab?.Controls.OfType<WFCView>().FirstOrDefault();
+        private Control? ActiveDocumentHost => IsMdiContainer ? ActiveMdiChild : documentTabs.SelectedTab;
+        private WFCDocument? ActiveDocument => ActiveDocumentHost?.Tag as WFCDocument;
+        private WFCView? ActiveView => ActiveDocumentHost?.Controls.OfType<WFCView>().FirstOrDefault();
 
         private void UpdateEditCommands()
         {
@@ -228,17 +257,7 @@ namespace WFC
 
             foreach (WFCDocument document in existingDocuments)
             {
-                if (!document.IsModified)
-                    continue;
-
-                DialogResult result = MessageBox.Show(this, $"Save changes to {document.Title}?",
-                    "Unsaved changes", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning);
-                if (result == DialogResult.Cancel)
-                    return false;
-                if (result == DialogResult.Yes &&
-                    !(document.FilePath is { } path
-                        ? SaveDocument(document, path)
-                        : SaveAsDocument(document)))
+                if (!ConfirmCloseDocument(document))
                     return false;
             }
 
@@ -246,11 +265,21 @@ namespace WFC
             {
                 document.ModifiedChanged -= document_ModifiedChanged;
                 documentTemplates.Remove(document);
-                TabPage page = documentTabs.TabPages
-                    .Cast<TabPage>()
-                    .First(tab => ReferenceEquals(tab.Tag, document));
-                documentTabs.TabPages.Remove(page);
-                page.Dispose();
+                Control host = IsMdiContainer
+                    ? MdiChildren.First(child => ReferenceEquals(child.Tag, document))
+                    : documentTabs.TabPages.Cast<TabPage>().First(tab => ReferenceEquals(tab.Tag, document));
+                if (host.Controls.OfType<WFCView>().FirstOrDefault() is { } view)
+                    view.Document = null;
+                if (host is Form child)
+                {
+                    child.FormClosing -= MdiChild_FormClosing;
+                    child.Close();
+                }
+                else
+                {
+                    documentTabs.TabPages.Remove((TabPage)host);
+                    host.Dispose();
+                }
             }
 
             return true;
@@ -259,13 +288,53 @@ namespace WFC
         private void AddDocument(WFCDocTemplate template, WFCDocument document)
         {
             WFCView view = template.CreateView(document);
-            TabPage page = new(document.Title) { Tag = document };
             view.Dock = DockStyle.Fill;
-            page.Controls.Add(view);
             documentTemplates.Add(document, template);
             document.ModifiedChanged += document_ModifiedChanged;
-            documentTabs.TabPages.Add(page);
-            documentTabs.SelectedTab = page;
+            if (IsMdiContainer)
+            {
+                Form child = new() { Text = document.Title, Tag = document, MdiParent = this };
+                child.Controls.Add(view);
+                child.FormClosing += MdiChild_FormClosing;
+                child.FormClosed += MdiChild_FormClosed;
+                child.Show();
+            }
+            else
+            {
+                TabPage page = new(document.Title) { Tag = document };
+                page.Controls.Add(view);
+                documentTabs.TabPages.Add(page);
+                documentTabs.SelectedTab = page;
+            }
+            UpdateWindowTitle();
+        }
+
+        private bool ConfirmCloseDocument(WFCDocument document)
+        {
+            if (!document.IsModified)
+                return true;
+
+            DialogResult result = MessageBox.Show(this, $"Save changes to {document.Title}?",
+                "Unsaved changes", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning);
+            return result == DialogResult.No || (result == DialogResult.Yes &&
+                (document.FilePath is { } path ? SaveDocument(document, path) : SaveAsDocument(document)));
+        }
+
+        private void MdiChild_FormClosing(object? sender, FormClosingEventArgs e)
+        {
+            if (sender is Form { Tag: WFCDocument document } && !ConfirmCloseDocument(document))
+                e.Cancel = true;
+        }
+
+        private void MdiChild_FormClosed(object? sender, FormClosedEventArgs e)
+        {
+            if (sender is not Form { Tag: WFCDocument document } child)
+                return;
+
+            document.ModifiedChanged -= document_ModifiedChanged;
+            documentTemplates.Remove(document);
+            if (child.Controls.OfType<WFCView>().FirstOrDefault() is { } view)
+                view.Document = null;
             UpdateWindowTitle();
         }
 
@@ -280,14 +349,15 @@ namespace WFC
 
         private void UpdateWindowTitle()
         {
-            if (ActiveDocument is { } document)
+            IEnumerable<Control> hosts = IsMdiContainer
+                ? MdiChildren
+                : documentTabs.TabPages.Cast<Control>();
+            foreach (Control host in hosts)
             {
-                string title = $"{document.Title}{(document.IsModified ? "*" : string.Empty)}";
-                documentTabs.SelectedTab!.Text = title;
-                Text = $"{title} - WFC";
+                if (host.Tag is WFCDocument document)
+                    host.Text = $"{document.Title}{(document.IsModified ? "*" : string.Empty)}";
             }
-            else
-                Text = "WFC";
+            Text = ActiveDocumentHost is { } active ? $"{active.Text} - WFC" : "WFC";
         }
 
         private void ShowError(Exception exception)
