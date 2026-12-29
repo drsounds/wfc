@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Drawing.Printing;
 
 namespace WFC
 {
@@ -21,9 +22,93 @@ namespace WFC
             tableLayoutPanel1.SetRowSpan(documentTabs, tableLayoutPanel1.RowCount);
             tableLayoutPanel1.Controls.Add(documentTabs, 0, 0);
             documentTabs.SelectedIndexChanged += documentTabs_SelectedIndexChanged;
+            ToolStripMenuItem preview = new("Print Preview");
+            fileToolStripMenuItem.DropDownItems.Insert(fileToolStripMenuItem.DropDownItems.IndexOf(printToolStripMenuItem) + 1, preview);
+            printToolStripMenuItem.Click += (_, _) => PrintActiveView(false);
+            preview.Click += (_, _) => PrintActiveView(true);
+            undoToolStripMenuItem.Click += (_, _) => ExecuteEdit(view => view.CanUndo, view => view.Undo());
+            readyToolStripMenuItem.Click += (_, _) => ExecuteEdit(view => view.CanRedo, view => view.Redo());
+            cutToolStripMenuItem.Click += (_, _) => ExecuteEdit(view => view.CanCut, view => view.Cut());
+            copyToolStripMenuItem.Click += (_, _) => ExecuteEdit(view => view.CanCopy, view => view.Copy());
+            pasteToolStripMenuItem1.Click += (_, _) => ExecuteEdit(view => view.CanPaste, view => view.Paste());
+            fileToolStripMenuItem.DropDownOpening += (_, _) =>
+                printToolStripMenuItem.Enabled = preview.Enabled = ActiveView?.CanPrint == true;
+            editToolStripMenuItem.DropDownOpening += (_, _) => UpdateEditCommands();
         }
 
         private WFCDocument? ActiveDocument => documentTabs.SelectedTab?.Tag as WFCDocument;
+        private WFCView? ActiveView => documentTabs.SelectedTab?.Controls.OfType<WFCView>().FirstOrDefault();
+
+        private void UpdateEditCommands()
+        {
+            WFCView? view = ActiveView;
+            undoToolStripMenuItem.Enabled = view?.CanUndo == true;
+            readyToolStripMenuItem.Enabled = view?.CanRedo == true;
+            cutToolStripMenuItem.Enabled = view?.CanCut == true;
+            copyToolStripMenuItem.Enabled = view?.CanCopy == true;
+            pasteToolStripMenuItem1.Enabled = view?.CanPaste == true;
+        }
+
+        private void ExecuteEdit(Func<WFCView, bool> canExecute, Action<WFCView> execute)
+        {
+            if (ActiveView is { } view && canExecute(view))
+                execute(view);
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            switch (keyData)
+            {
+                case Keys.Control | Keys.Z:
+                    ExecuteEdit(view => view.CanUndo, view => view.Undo());
+                    return true;
+                case Keys.Control | Keys.Shift | Keys.Z:
+                case Keys.Control | Keys.Y:
+                    ExecuteEdit(view => view.CanRedo, view => view.Redo());
+                    return true;
+                case Keys.Control | Keys.X:
+                    ExecuteEdit(view => view.CanCut, view => view.Cut());
+                    return true;
+                case Keys.Control | Keys.C:
+                    ExecuteEdit(view => view.CanCopy, view => view.Copy());
+                    return true;
+                case Keys.Control | Keys.V:
+                    ExecuteEdit(view => view.CanPaste, view => view.Paste());
+                    return true;
+                case Keys.Control | Keys.P:
+                    PrintActiveView(false);
+                    return true;
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        private void PrintActiveView(bool preview)
+        {
+            if (ActiveView is not { CanPrint: true } view)
+                return;
+
+            try
+            {
+                using PrintDocument? document = view.CreatePrintDocument();
+                if (document is null)
+                    return;
+                if (preview)
+                {
+                    using PrintPreviewDialog dialog = new() { Document = document };
+                    dialog.ShowDialog(this);
+                }
+                else
+                {
+                    using PrintDialog dialog = new() { Document = document, UseEXDialog = true };
+                    if (dialog.ShowDialog(this) == DialogResult.OK)
+                        document.Print();
+                }
+            }
+            catch (Exception exception)
+            {
+                ShowError(exception);
+            }
+        }
 
         private void newToolStripMenuItem_Click(object sender, EventArgs e)
         {

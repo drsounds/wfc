@@ -1,18 +1,18 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Drawing.Printing;
 using System.Text;
 
 namespace WFC.Example
 {
     public class ExampleView : WFCView
     {
-        private readonly TextBox textBox = new()
+        private readonly RichTextBox textBox = new()
         {
-            AcceptsReturn = true,
             AcceptsTab = true,
             Dock = DockStyle.Fill,
             Multiline = true,
-            ScrollBars = ScrollBars.Vertical
+            ScrollBars = RichTextBoxScrollBars.Vertical
         };
         private bool updating;
 
@@ -32,6 +32,45 @@ namespace WFC.Example
         {
             if (ReferenceEquals(Document, document))
                 RefreshContent();
+        }
+
+        public override bool CanUndo => textBox.CanUndo;
+        public override bool CanRedo => textBox.CanRedo;
+        public override bool CanCut => !textBox.ReadOnly && textBox.SelectionLength > 0;
+        public override bool CanCopy => textBox.SelectionLength > 0;
+        public override bool CanPaste => !textBox.ReadOnly && textBox.CanPaste(DataFormats.GetFormat(DataFormats.UnicodeText));
+        public override bool CanPrint => Document is ExampleDocument;
+
+        public override void Undo() => textBox.Undo();
+        public override void Redo() => textBox.Redo();
+        public override void Cut() => textBox.Cut();
+        public override void Copy() => textBox.Copy();
+        public override void Paste() => textBox.Paste();
+
+        public override PrintDocument CreatePrintDocument()
+        {
+            string content = textBox.Text;
+            int position = 0;
+            PrintDocument printDocument = new() { DocumentName = Document.Title };
+            printDocument.BeginPrint += (_, _) => position = 0;
+            printDocument.PrintPage += (sender, e) =>
+            {
+                if (e.Graphics is null || position >= content.Length)
+                    return;
+
+                using StringFormat format = new(StringFormat.GenericTypographic);
+                format.FormatFlags |= StringFormatFlags.LineLimit;
+                string remaining = content[position..];
+                e.Graphics.MeasureString(remaining, textBox.Font, e.MarginBounds.Size, format,
+                    out int charactersFitted, out _);
+                if (charactersFitted == 0)
+                    throw new InvalidOperationException("The printable area is too small for the text.");
+
+                e.Graphics.DrawString(remaining[..charactersFitted], textBox.Font, Brushes.Black, e.MarginBounds, format);
+                position += charactersFitted;
+                e.HasMorePages = position < content.Length;
+            };
+            return printDocument;
         }
 
         private void textBox_TextChanged(object? sender, EventArgs e)
