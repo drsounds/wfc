@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="WFC.Example/WFC.Example.csproj" />
+  <Project Path="WFC/WFC.csproj" />
+</Solution>
