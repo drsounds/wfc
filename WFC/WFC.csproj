@@ -6,6 +6,19 @@
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
+    <PackageId>WindowsFormsClasses</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>drsounds</Authors>
+    <Description>A Windows Forms document/view library inspired by MFC.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/drsounds/windows-forms-classes</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/drsounds/windows-forms-classes</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
 
 </Project>
