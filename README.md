@@ -171,10 +171,16 @@ dotnet pack WFC/WFC.csproj -c Release -o ./artifacts
 ```
 
 GitHub Actions builds the solution and uploads the package as a workflow
-artifact on pushes and pull requests. To publish to nuget.org, configure the
-repository secret `NUGET_API_KEY` and push a version tag such as `v0.1.0`.
-The tag without the `v` supplies the package and assembly version. Use a new
-version for each release; nuget.org does not allow overwriting a package.
+artifact on pushes and pull requests. To publish to nuget.org, configure a
+[trusted publishing policy](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing)
+for repository owner `drsounds`, repository `windows-forms-classes`, and
+workflow file `ci.yml` (without an environment). Grant it permission to push
+the `WindowsFormsClasses` package. Set the GitHub Actions secret `NUGET_USER`
+to the nuget.org profile username that created the policy (not an email address).
+Then push a version tag such as `v0.1.0`. The tag without the `v` supplies the
+package and assembly version. Use a new version for each release; nuget.org
+does not allow overwriting a package. The old `NUGET_API_KEY` secret is no longer
+needed.
 
 ## Build the API documentation
 
