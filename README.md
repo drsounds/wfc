@@ -26,8 +26,9 @@ Save As are implemented; other menu items are not necessarily functional.
 
 ## Tutorial: create a text document
 
-Create a Windows Forms project targeting `net10.0-windows` and add a project
-reference to `WFC/WFC.csproj`. The following snippets use implicit usings, as
+Create a Windows Forms project targeting `net10.0-windows` and install the
+`WindowsFormsClasses` NuGet package, or add a project reference to
+`WFC/WFC.csproj`. The following snippets use implicit usings, as
 enabled in the example project. The complete working version is in
 [WFC.Example](https://github.com/drsounds/windows-forms-classes/tree/HEAD/WFC.Example).
 
@@ -151,6 +152,20 @@ document for that template, prompting about unsaved changes first. Both types
 use parameterless constructors by default; set `DocumentFactory` or
 `ViewFactory` when construction needs dependencies. `FileExtension` defaults
 to `.wfc` and must contain only letters and digits after the optional dot.
+
+## Build and release the NuGet package
+
+On Windows, create the package locally with:
+
+```shell
+dotnet pack WFC/WFC.csproj -c Release -o ./artifacts
+```
+
+GitHub Actions builds the solution and uploads the package as a workflow
+artifact on pushes and pull requests. To publish to nuget.org, configure the
+repository secret `NUGET_API_KEY` and push a version tag such as `v0.1.0`.
+The tag without the `v` supplies the package and assembly version. Use a new
+version for each release; nuget.org does not allow overwriting a package.
 
 ## Build the API documentation
 
