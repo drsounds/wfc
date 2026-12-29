@@ -9,10 +9,13 @@ using System.Windows.Forms;
 
 namespace WFC
 {
+    /// <summary>A Windows Forms control that displays and edits a document.</summary>
     public partial class WFCView : UserControl
     {
         private WFCDocument? document;
 
+        /// <summary>Gets or sets the associated document, updating its view list.</summary>
+        /// <remarks>A view may be unattached before a template assigns its document.</remarks>
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         [AllowNull]
         public WFCDocument Document
@@ -30,11 +33,15 @@ namespace WFC
             }
         }
 
+        /// <summary>Initializes a view.</summary>
         public WFCView()
         {
             InitializeComponent();
         }
 
+        /// <summary>Called when a document notifies this view of a change.</summary>
+        /// <param name="document">The changed document.</param>
+        /// <param name="hint">Optional application-defined information about the change.</param>
         public virtual void OnUpdate(WFCDocument document, object? hint)
         {
         }

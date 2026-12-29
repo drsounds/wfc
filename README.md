@@ -1,5 +1,171 @@
 # WFC
 
-WFC is a lightweight, modernized clone of *MFC* for Windows Forms, primarly focused on it's Document/View features.
+WFC is a Windows Forms document/view library inspired by MFC. It provides
+document templates, a tabbed frame, binary serialization, and notifications
+between views of a document.
 
-An application registers document/view templates from `WFCApp.InitInstance()` and starts the framework with `Run()`. A document implements `Serialize(WFCArchive)` and uses `archive.IsLoading` to distinguish reads from writes; views receive their document through `Document` and can notify sibling views with `UpdateAllViews()`. Call `SetModified()` when a document changes so the frame can show its unsaved state.
+**Disclaimer:** WFC is not affiliated with, sponsored by, or endorsed by Microsoft.
+Microsoft, Windows, and MFC are trademarks of Microsoft.
+
+## Requirements and running the example
+
+- Windows and the .NET 10 SDK with Windows Forms support.
+- Visual Studio with the .NET desktop development workload, or the .NET CLI.
+
+From the repository root, build and run the included example:
+
+```shell
+dotnet build WFC.slnx
+dotnet run --project WFC.Example/WFC.Example.csproj
+```
+
+In the application, select **File > New**, choose the example document, and
+type some text. Use **File > Save** to save it and **File > Open** to load it
+again. The asterisk in the tab indicates unsaved changes. New, Open, Save, and
+Save As are implemented; other menu items are not necessarily functional.
+
+## Tutorial: create a text document
+
+Create a Windows Forms project targeting `net10.0-windows` and add a project
+reference to `WFC/WFC.csproj`. The following snippets use implicit usings, as
+enabled in the example project. The complete working version is in
+[WFC.Example](https://github.com/drsounds/windows-forms-classes/tree/HEAD/WFC.Example).
+
+### 1. Define and serialize the document
+
+```csharp
+using WFC;
+
+public class TextDocument : WFCDocument
+{
+    public string Content { get; set; } = string.Empty;
+
+    public override void Serialize(WFCArchive archive)
+    {
+        string content = Content;
+        archive.Serialize(ref content);
+        if (archive.IsLoading)
+            Content = content;
+    }
+}
+```
+
+`Serialize` is used for both saving and loading. Serialize fields in the same
+order in both modes; assign loaded values back to the document. The archive
+supports `bool`, `byte`, `int`, `long`, `double`, and non-null `string` values.
+The format is binary, not plain text. If you change it, account for existing
+files (for example, by storing a format version).
+
+### 2. Add a view
+
+```csharp
+using WFC;
+
+public class TextView : WFCView
+{
+    private readonly TextBox textBox = new()
+    {
+        Multiline = true,
+        AcceptsReturn = true,
+        Dock = DockStyle.Fill
+    };
+    private bool updating;
+
+    public TextView()
+    {
+        Controls.Add(textBox);
+        textBox.TextChanged += (_, _) =>
+        {
+            if (updating || Document is not TextDocument document)
+                return;
+
+            document.Content = textBox.Text;
+            document.SetModified();
+            document.UpdateAllViews(this);
+        };
+    }
+
+    protected override void OnLoad(EventArgs e)
+    {
+        base.OnLoad(e);
+        RefreshContent();
+    }
+
+    public override void OnUpdate(WFCDocument document, object? hint)
+    {
+        if (ReferenceEquals(Document, document))
+            RefreshContent();
+    }
+
+    private void RefreshContent()
+    {
+        if (Document is not TextDocument document)
+            return;
+
+        updating = true;
+        textBox.Text = document.Content;
+        updating = false;
+    }
+}
+```
+
+The template attaches the document to the view. After an edit, mark the
+document modified and notify other views; passing `this` excludes the sender.
+The guard prevents a refresh from being mistaken for a user edit.
+
+### 3. Register the template and start the application
+
+```csharp
+using WFC;
+
+public class TextApp : WFCApp
+{
+    public override bool InitInstance()
+    {
+        AddDocTemplate(new WFCMultiDocTemplate<TextDocument, TextView>
+        {
+            Icon = SystemIcons.Application,
+            Title = "Text document",
+            Description = "A simple text document",
+            FileExtension = ".wfc"
+        });
+        return true;
+    }
+}
+
+internal static class Program
+{
+    [STAThread]
+    private static void Main()
+    {
+        ApplicationConfiguration.Initialize();
+        new TextApp().Run();
+    }
+}
+```
+
+Register each document type in `InitInstance`; returning `false` prevents the
+frame from starting. A multi-document template permits multiple documents. A
+`WFCSingleDocTemplate<TextDocument, TextView>` instead replaces the existing
+document for that template, prompting about unsaved changes first. Both types
+use parameterless constructors by default; set `DocumentFactory` or
+`ViewFactory` when construction needs dependencies. `FileExtension` defaults
+to `.wfc` and must contain only letters and digits after the optional dot.
+
+## Build the API documentation
+
+The API reference uses [DocFX](https://dotnet.github.io/docfx/), the .NET
+documentation generator. On Windows, from the repository root:
+
+```shell
+dotnet tool install --global docfx --version 2.82.0
+docfx docfx.json
+```
+
+Open `_site/index.html` to browse the generated documentation. Run
+`docfx serve _site` to serve it locally. DocFX reads the library's XML comments
+and builds this guide and the API reference; generated files are not tracked.
+
+## License
+
+WFC is available under the [MIT License](https://github.com/drsounds/windows-forms-classes/blob/HEAD/LICENSE.txt).

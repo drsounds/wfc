@@ -2,14 +2,17 @@ using System.ComponentModel;
 
 namespace WFC
 {
+    /// <summary>Hosts document views in tabs and provides document file commands.</summary>
     public partial class WFCFrame : Form
     {
         private readonly TabControl documentTabs = new() { Dock = DockStyle.Fill };
         private readonly Dictionary<WFCDocument, WFCDocTemplate> documentTemplates = new();
 
+        /// <summary>Gets or sets the application that supplies document templates.</summary>
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public required WFCApp App { get; set; }
 
+        /// <summary>Initializes the frame.</summary>
         public WFCFrame()
         {
             InitializeComponent();

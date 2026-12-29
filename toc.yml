@@ -1,0 +1,4 @@
+- name: Getting started
+  href: README.md
+- name: API reference
+  href: api/
