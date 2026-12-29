@@ -181,6 +181,12 @@ Open `_site/index.html` to browse the generated documentation. Run
 `docfx serve _site` to serve it locally. DocFX reads the library's XML comments
 and builds this guide and the API reference; generated files are not tracked.
 
+The Documentation workflow builds the site on pull requests and publishes it
+to [GitHub Pages](https://drsounds.github.io/windows-forms-classes/) on pushes
+to the default branch. In the repository's **Settings > Pages**, set the source
+to **GitHub Actions**. The workflow can also be run manually from the default
+branch.
+
 ## License
 
 WFC is available under the [MIT License](https://github.com/drsounds/windows-forms-classes/blob/HEAD/LICENSE.txt).
