@@ -4,6 +4,15 @@ WFC is a Windows Forms document/view library inspired by MFC. It provides
 document templates, a tabbed frame, binary serialization, and notifications
 between views of a document.
 
+## Purpose
+
+One of the purposes of this project is to ease porting older applications that
+rely on legacy frameworks such as MFC from C++ to C#, by translating some of
+the unique features of that nearly 35-year-old framework, such as the
+Document/View pattern. The .NET community, focused mostly on WPF, MAUI, and
+other modern paradigms, has no modernized equivalent, yet there is still a lot
+of interest in this older, proven paradigm, which .NET lacks in many respects.
+
 **Disclaimer:** WFC is not affiliated with, sponsored by, or endorsed by Microsoft.
 Microsoft, Windows, and MFC are trademarks of Microsoft.
 
