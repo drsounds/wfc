@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Data;
 using System.Diagnostics.CodeAnalysis;
 using System.Drawing;
+using System.Drawing.Printing;
 using System.Text;
 using System.Windows.Forms;
 
@@ -45,6 +46,35 @@ namespace WFC
         public virtual void OnUpdate(WFCDocument document, object? hint)
         {
         }
+
+        /// <summary>Gets whether this view can undo an edit.</summary>
+        public virtual bool CanUndo => false;
+        /// <summary>Gets whether this view can redo an edit.</summary>
+        public virtual bool CanRedo => false;
+        /// <summary>Gets whether this view can cut its selection.</summary>
+        public virtual bool CanCut => false;
+        /// <summary>Gets whether this view can copy its selection.</summary>
+        public virtual bool CanCopy => false;
+        /// <summary>Gets whether this view can paste.</summary>
+        public virtual bool CanPaste => false;
+        /// <summary>Gets whether this view supports printing and print preview.</summary>
+        public virtual bool CanPrint => false;
+
+        /// <summary>Undoes an edit in this view.</summary>
+        public virtual void Undo() { }
+        /// <summary>Redoes an edit in this view.</summary>
+        public virtual void Redo() { }
+        /// <summary>Cuts this view's selection.</summary>
+        public virtual void Cut() { }
+        /// <summary>Copies this view's selection.</summary>
+        public virtual void Copy() { }
+        /// <summary>Pastes into this view.</summary>
+        public virtual void Paste() { }
+
+        /// <summary>Creates a print document configured to render this view.</summary>
+        /// <returns>A new print document, or null if printing is unavailable. The caller disposes it.</returns>
+        /// <remarks>Override this and <see cref="CanPrint"/> to support printing and preview.</remarks>
+        public virtual PrintDocument? CreatePrintDocument() => null;
 
         private void WFCView_Load(object sender, EventArgs e) { }
     }

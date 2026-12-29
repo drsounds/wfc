@@ -187,7 +187,7 @@
             readyToolStripMenuItem.Name = "readyToolStripMenuItem";
             readyToolStripMenuItem.ShortcutKeys = Keys.Control | Keys.Shift | Keys.Z;
             readyToolStripMenuItem.Size = new Size(179, 22);
-            readyToolStripMenuItem.Text = "Ready";
+            readyToolStripMenuItem.Text = "Redo";
             // 
             // pasteToolStripMenuItem
             // 
@@ -197,7 +197,7 @@
             // cutToolStripMenuItem
             // 
             cutToolStripMenuItem.Name = "cutToolStripMenuItem";
-            cutToolStripMenuItem.ShortcutKeys = Keys.Control | Keys.W;
+            cutToolStripMenuItem.ShortcutKeys = Keys.Control | Keys.X;
             cutToolStripMenuItem.Size = new Size(179, 22);
             cutToolStripMenuItem.Text = "Cut";
             // 
