@@ -1,58 +1,204 @@
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Drawing.Printing;
 
 namespace DrSounds.WFC
 {
     /// <summary>Hosts document views in tabs or MDI child windows and provides document file commands.</summary>
-    public partial class WFCFrame : Form
+    public partial class WFCFrame : Form, IWFCCommandTarget
     {
-        private readonly TabControl documentTabs = new() { Dock = DockStyle.Fill };
+        /// <summary>The controls that show documents.</summary>
+        /// <remarks>Not fields of the frame, because the designer would add those to every derived frame.</remarks>
+        private sealed class DocumentArea
+        {
+            public TabControl Tabs { get; } = new() { Dock = DockStyle.Fill };
+            public Panel Single { get; } = new() { Dock = DockStyle.Fill };
+        }
+
+        private readonly IContainer components = new Container();
+        private readonly WFCStandardMenu standardMenu = new();
+        private readonly DocumentArea documentArea = new();
         private readonly Dictionary<WFCDocument, WFCDocTemplate> documentTemplates = new();
+        private WFCDocumentMode documentMode;
+        private bool useStandardBars = true;
+        private string title = "WFC";
 
         /// <summary>Gets or sets the application that supplies document templates.</summary>
+        [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public required WFCApp App { get; set; }
 
         /// <summary>Initializes the frame.</summary>
-        public WFCFrame() : this(false)
+        public WFCFrame() : this(WFCDocumentMode.Tabbed)
         {
         }
 
         /// <summary>Initializes the frame with tabbed or MDI document hosting.</summary>
         /// <param name="useMdi">Whether to host documents in MDI child windows.</param>
-        public WFCFrame(bool useMdi)
+        public WFCFrame(bool useMdi) : this(useMdi ? WFCDocumentMode.Mdi : WFCDocumentMode.Tabbed)
         {
-            InitializeComponent();
-            if (useMdi)
-            {
-                Controls.Remove(tableLayoutPanel1);
-                tableLayoutPanel1.Dispose();
-                IsMdiContainer = true;
-                menuStrip1.MdiWindowListItem = windowToolStripMenuItem;
-                windowToolStripMenuItem.DropDownItems.Add("Cascade", null, (_, _) => LayoutMdi(MdiLayout.Cascade));
-                windowToolStripMenuItem.DropDownItems.Add("Tile Horizontally", null, (_, _) => LayoutMdi(MdiLayout.TileHorizontal));
-                windowToolStripMenuItem.DropDownItems.Add("Tile Vertically", null, (_, _) => LayoutMdi(MdiLayout.TileVertical));
-                windowToolStripMenuItem.DropDownItems.Add("Arrange Icons", null, (_, _) => LayoutMdi(MdiLayout.ArrangeIcons));
-                MdiChildActivate += (_, _) => UpdateWindowTitle();
-            }
-            else
-            {
-                tableLayoutPanel1.SetColumnSpan(documentTabs, tableLayoutPanel1.ColumnCount);
-                tableLayoutPanel1.SetRowSpan(documentTabs, tableLayoutPanel1.RowCount);
-                tableLayoutPanel1.Controls.Add(documentTabs, 0, 0);
-                documentTabs.SelectedIndexChanged += documentTabs_SelectedIndexChanged;
-            }
-            ToolStripMenuItem close = new("Close") { ShortcutKeys = Keys.Control | Keys.F4 };
-            fileToolStripMenuItem.DropDownItems.Insert(fileToolStripMenuItem.DropDownItems.IndexOf(openToolStripMenuItem) + 1, close);
-            ToolStripMenuItem preview = new("Print Preview");
-            fileToolStripMenuItem.DropDownItems.Insert(fileToolStripMenuItem.DropDownItems.IndexOf(printToolStripMenuItem) + 1, preview);
-            BindStandardCommands(close, preview);
-            InitializeToolBars();
         }
 
-        private Control? ActiveDocumentHost => IsMdiContainer ? ActiveMdiChild : documentTabs.SelectedTab;
+        /// <summary>Initializes the frame.</summary>
+        /// <param name="documentMode">How the frame shows documents.</param>
+        public WFCFrame(WFCDocumentMode documentMode)
+        {
+            SuspendLayout();
+            AutoScaleDimensions = new SizeF(7F, 15F);
+            AutoScaleMode = AutoScaleMode.Font;
+            ClientSize = new Size(800, 450);
+            Name = "WFCFrame";
+            base.Text = title;
+            documentArea.Tabs.SelectedIndexChanged += documentTabs_SelectedIndexChanged;
+            MdiChildActivate += (_, _) => UpdateWindowTitle();
+            Controls.Add(documentArea.Tabs);
+            Controls.Add(standardMenu.Strip);
+            MainMenuStrip = standardMenu.Strip;
+            standardMenu.SetMode(WFCDocumentMode.Tabbed);
+            InitializeToolBars();
+            BindStandardCommands();
+            DocumentMode = documentMode;
+            ResumeLayout(false);
+            PerformLayout();
+        }
+
+        /// <summary>
+        /// Gets or sets how the frame shows documents: in tabs, in MDI child windows, or one document at a time.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">The property is changed while documents are open.</exception>
+        [Category("WFC")]
+        [Description("How the frame shows documents: in tabs, in MDI child windows, or one document at a time (SDI).")]
+        [DefaultValue(WFCDocumentMode.Tabbed)]
+        [RefreshProperties(RefreshProperties.All)]
+        public WFCDocumentMode DocumentMode
+        {
+            get => documentMode;
+            set
+            {
+                if (!Enum.IsDefined(value))
+                    throw new InvalidEnumArgumentException(nameof(value), (int)value, typeof(WFCDocumentMode));
+                if (documentMode == value)
+                    return;
+                if (documentTemplates.Count > 0)
+                    throw new InvalidOperationException("The document mode cannot change while documents are open.");
+
+                if (documentMode == WFCDocumentMode.Mdi)
+                    base.IsMdiContainer = false;
+                else
+                    Controls.Remove(DocumentControl);
+                documentMode = value;
+                if (documentMode == WFCDocumentMode.Mdi)
+                    base.IsMdiContainer = true;
+                else
+                    Controls.Add(DocumentControl);
+                standardMenu.SetMode(value);
+                ArrangeBars();
+            }
+        }
+
+        /// <summary>
+        /// Gets or sets whether the frame shows its own menu and Standard toolbar. Set this to
+        /// <see langword="false"/> to design your own; the commands keep working.
+        /// </summary>
+        [Category("WFC")]
+        [Description("Whether the frame shows its own menu and Standard toolbar. Set this to False to design your own.")]
+        [DefaultValue(true)]
+        [RefreshProperties(RefreshProperties.All)]
+        public bool UseStandardBars
+        {
+            get => useStandardBars;
+            set
+            {
+                if (useStandardBars == value)
+                    return;
+                useStandardBars = value;
+                if (value)
+                {
+                    Controls.Add(standardMenu.Strip);
+                    base.MainMenuStrip ??= standardMenu.Strip;
+                    BindStandardCommands();
+                    DockControlBar(StandardToolBar);
+                }
+                else
+                {
+                    Controls.Remove(standardMenu.Strip);
+                    if (ReferenceEquals(base.MainMenuStrip, standardMenu.Strip))
+                        base.MainMenuStrip = null;
+                    foreach ((ToolStripMenuItem item, _) in standardMenu.Commands)
+                        UnbindCommand(item);
+                    dockManager.Remove(StandardToolBar);
+                }
+                ArrangeBars();
+            }
+        }
+
+        /// <summary>Gets or sets the main menu, which is the menu of the frame unless you replace it.</summary>
+        [DefaultValue((string?)null)]
+        [TypeConverter(typeof(ReferenceConverter))]
+        public new MenuStrip? MainMenuStrip
+        {
+            // The designer must not write code for a menu that belongs to the frame.
+            get => DesignMode && ReferenceEquals(base.MainMenuStrip, standardMenu.Strip) ? null : base.MainMenuStrip;
+            set => base.MainMenuStrip = value;
+        }
+
+        /// <summary>Gets or sets whether documents open in MDI child windows. Use <see cref="DocumentMode"/> instead.</summary>
+        [Browsable(false)]
+        [EditorBrowsable(EditorBrowsableState.Never)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public new bool IsMdiContainer
+        {
+            get => documentMode == WFCDocumentMode.Mdi;
+            set
+            {
+                if (value != IsMdiContainer)
+                    DocumentMode = value ? WFCDocumentMode.Mdi : WFCDocumentMode.Tabbed;
+            }
+        }
+
+        /// <summary>
+        /// Gets the text of the title bar, or sets the title of the application, to which the frame adds the title of
+        /// the active document.
+        /// </summary>
+        [AllowNull]
+        public override string Text
+        {
+            get => base.Text;
+            set
+            {
+                title = value ?? string.Empty;
+                UpdateWindowTitle();
+            }
+        }
+
+        private Control DocumentControl =>
+            documentMode == WFCDocumentMode.Sdi ? documentArea.Single : documentArea.Tabs;
+
+        private Control? ActiveDocumentHost => documentMode switch
+        {
+            WFCDocumentMode.Mdi => ActiveMdiChild,
+            WFCDocumentMode.Sdi => documentArea.Single.Controls.Cast<Control>().FirstOrDefault(),
+            _ => documentArea.Tabs.SelectedTab
+        };
         private WFCDocument? ActiveDocument => ActiveDocumentHost?.Tag as WFCDocument;
         private WFCView? ActiveView => ActiveDocumentHost?.Controls.OfType<WFCView>().FirstOrDefault();
+        private IEnumerable<Control> DocumentHosts => documentMode == WFCDocumentMode.Mdi
+            ? MdiChildren
+            : documentArea.Tabs.TabPages.Cast<Control>().Concat(documentArea.Single.Controls.Cast<Control>());
+
+        /// <inheritdoc/>
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                components.Dispose();
+                // These may not be on the frame.
+                standardMenu.Strip.Dispose();
+                documentArea.Tabs.Dispose();
+                documentArea.Single.Dispose();
+            }
+            base.Dispose(disposing);
+        }
 
         private void ExecuteEdit(Func<WFCView, bool> canExecute, Action<WFCView> execute)
         {
@@ -94,6 +240,13 @@ namespace DrSounds.WFC
 
         private void FileNew()
         {
+            // As in MFC, there is nothing to choose with one document type. Other frames always show the dialog.
+            if (documentMode == WFCDocumentMode.Sdi && App.DocTemplates.Count == 1)
+            {
+                NewDocument(App.DocTemplates[0]);
+                return;
+            }
+
             using CreateNew dialog = new(App.DocTemplates);
             if (dialog.ShowDialog(this) != DialogResult.OK || dialog.SelectedTemplate is not { } template)
                 return;
@@ -270,11 +423,12 @@ namespace DrSounds.WFC
 
         private bool ReplaceSingleDocument(WFCDocTemplate template)
         {
-            if (template.SupportsMultipleDocuments)
+            bool single = documentMode == WFCDocumentMode.Sdi;
+            if (template.SupportsMultipleDocuments && !single)
                 return true;
 
             WFCDocument[] existingDocuments = documentTemplates
-                .Where(entry => ReferenceEquals(entry.Value, template))
+                .Where(entry => single || ReferenceEquals(entry.Value, template))
                 .Select(entry => entry.Key)
                 .ToArray();
 
@@ -290,21 +444,21 @@ namespace DrSounds.WFC
             return true;
         }
 
-        private Control GetDocumentHost(WFCDocument document) => IsMdiContainer
-            ? MdiChildren.First(child => ReferenceEquals(child.Tag, document))
-            : documentTabs.TabPages.Cast<TabPage>().First(tab => ReferenceEquals(tab.Tag, document));
+        private Control GetDocumentHost(WFCDocument document) =>
+            DocumentHosts.First(host => ReferenceEquals(host.Tag, document));
 
         private void ActivateDocument(WFCDocument document)
         {
-            if (GetDocumentHost(document) is Form child)
+            Control host = GetDocumentHost(document);
+            if (host is Form child)
             {
                 if (child.WindowState == FormWindowState.Minimized)
                     child.WindowState = FormWindowState.Normal;
                 child.Activate();
             }
-            else
+            else if (host is TabPage page)
             {
-                documentTabs.SelectedTab = (TabPage)GetDocumentHost(document);
+                documentArea.Tabs.SelectedTab = page;
             }
         }
 
@@ -322,7 +476,7 @@ namespace DrSounds.WFC
             }
             else
             {
-                documentTabs.TabPages.Remove((TabPage)host);
+                host.Parent?.Controls.Remove(host);
                 host.Dispose();
             }
             UpdateWindowTitle();
@@ -331,7 +485,10 @@ namespace DrSounds.WFC
         private void AddDocument(WFCDocTemplate template, WFCDocument document)
         {
             WFCView view = template.CreateView(document);
+            view.PrepareForFrame();
             view.Dock = DockStyle.Fill;
+            foreach (WFCCommandProvider provider in view.CommandProviders)
+                provider.Connect(this);
             documentTemplates.Add(document, template);
             document.ModifiedChanged += document_ModifiedChanged;
             if (IsMdiContainer)
@@ -342,14 +499,22 @@ namespace DrSounds.WFC
                 child.FormClosed += MdiChild_FormClosed;
                 child.Show();
             }
+            else if (documentMode == WFCDocumentMode.Sdi)
+            {
+                Panel host = new() { Tag = document, Dock = DockStyle.Fill };
+                host.Controls.Add(view);
+                documentArea.Single.Controls.Add(host);
+                view.Select();
+            }
             else
             {
                 TabPage page = new(document.Title) { Tag = document };
                 page.Controls.Add(view);
-                documentTabs.TabPages.Add(page);
-                documentTabs.SelectedTab = page;
+                documentArea.Tabs.TabPages.Add(page);
+                documentArea.Tabs.SelectedTab = page;
             }
             UpdateWindowTitle();
+            view.OnInitialUpdate();
         }
 
         private bool ConfirmCloseDocument(WFCDocument document)
@@ -394,15 +559,13 @@ namespace DrSounds.WFC
 
         private void UpdateWindowTitle()
         {
-            IEnumerable<Control> hosts = IsMdiContainer
-                ? MdiChildren
-                : documentTabs.TabPages.Cast<Control>();
-            foreach (Control host in hosts)
+            foreach (Control host in DocumentHosts)
             {
                 if (host.Tag is WFCDocument document)
                     host.Text = $"{document.Title}{(document.IsModified ? "*" : string.Empty)}";
             }
-            Text = ActiveDocumentHost is { } active ? $"{active.Text} - WFC" : "WFC";
+            // Not Text, which sets the title of the application.
+            base.Text = ActiveDocumentHost is { } active ? $"{active.Text} - {title}" : title;
         }
 
         private void ShowError(Exception exception)

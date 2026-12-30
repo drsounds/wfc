@@ -30,6 +30,16 @@ namespace DrSounds.WFC
         public const int EditUndo = 0xE12B;
         /// <summary>Redoes the last undone change (<c>ID_EDIT_REDO</c>).</summary>
         public const int EditRedo = 0xE12C;
+        /// <summary>Lists the toolbars in the submenu of a menu item (<c>ID_VIEW_TOOLBAR</c>).</summary>
+        public const int ViewToolBars = 0xE800;
+        /// <summary>Arranges the icons of minimized MDI windows (<c>ID_WINDOW_ARRANGE</c>).</summary>
+        public const int WindowArrangeIcons = 0xE131;
+        /// <summary>Cascades the MDI windows (<c>ID_WINDOW_CASCADE</c>).</summary>
+        public const int WindowCascade = 0xE132;
+        /// <summary>Tiles the MDI windows above each other (<c>ID_WINDOW_TILE_HORZ</c>).</summary>
+        public const int WindowTileHorizontal = 0xE133;
+        /// <summary>Tiles the MDI windows side by side (<c>ID_WINDOW_TILE_VERT</c>).</summary>
+        public const int WindowTileVertical = 0xE134;
         /// <summary>Shows information about the application (<c>ID_APP_ABOUT</c>). The application must handle it.</summary>
         public const int AppAbout = 0xE140;
         /// <summary>Closes the frame (<c>ID_APP_EXIT</c>).</summary>

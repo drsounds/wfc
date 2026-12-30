@@ -1,7 +1,7 @@
 ﻿namespace DrSounds.WFC
 {
     /// <summary>Represents document state shared by one or more views.</summary>
-    public abstract class WFCDocument
+    public abstract class WFCDocument : IWFCCommandTarget
     {
         /// <summary>Notifies attached views of a change, except for the sender.</summary>
         /// <param name="sender">The view to exclude, or null to notify every view.</param>

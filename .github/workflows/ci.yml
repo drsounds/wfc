@@ -21,12 +21,35 @@ jobs:
         run: dotnet build WFC.slnx --configuration Release
       - name: Test
         run: dotnet test WFC.Tests/WFC.Tests.csproj --configuration Release --no-build
+      - name: Build applications from the templates
+        run: |
+          foreach ($template in 'app', 'frame', 'formview', 'dialog') { dotnet new install "templates/content/wfc-$template" }
+          foreach ($mode in 'Tabbed', 'Mdi', 'Sdi') {
+            $folder = Join-Path $env:RUNNER_TEMP "Template$mode"
+            dotnet new wfc-app --name "Template$mode" --mode $mode --output $folder
+            dotnet new wfc-frame --name SecondFrame --mode $mode --output $folder --project "$folder/Template$mode.csproj"
+            dotnet new wfc-formview --name SecondView --output $folder --project "$folder/Template$mode.csproj"
+            dotnet new wfc-dialog --name SecondDialog --output $folder --project "$folder/Template$mode.csproj"
+            # Test with this version of WFC instead of the published one.
+            dotnet remove "$folder/Template$mode.csproj" package DrSounds.WFC
+            dotnet add "$folder/Template$mode.csproj" reference WFC/WFC.csproj
+            dotnet build $folder
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
       - name: Pack library
         run: dotnet pack WFC/WFC.csproj --configuration Release --no-build --output artifacts
       - uses: actions/upload-artifact@v4
         with:
           name: nuget-package
           path: artifacts/*.nupkg
+          if-no-files-found: error
+      # Not in the artifact that the publish job pushes to nuget.org.
+      - name: Pack templates
+        run: dotnet pack templates/WFC.Templates.csproj --configuration Release --output templates-package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: templates-package
+          path: templates-package/*.nupkg
           if-no-files-found: error
 
   publish:

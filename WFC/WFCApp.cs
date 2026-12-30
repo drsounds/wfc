@@ -1,7 +1,7 @@
 ﻿namespace DrSounds.WFC
 {
     /// <summary>Registers document templates and starts the application's frame.</summary>
-    public abstract class WFCApp
+    public abstract class WFCApp : IWFCCommandTarget
     {
         private readonly List<WFCDocTemplate> docTemplates = new();
 
@@ -13,7 +13,22 @@
         public IReadOnlyList<WFCDocTemplate> DocTemplates => docTemplates.AsReadOnly();
 
         /// <summary>Gets or sets whether documents open in MDI child windows instead of tabs.</summary>
-        public bool UseMdi { get; set; }
+        /// <remarks>This is a shorthand for <see cref="DocumentMode"/>.</remarks>
+        public bool UseMdi
+        {
+            get => DocumentMode == WFCDocumentMode.Mdi;
+            set
+            {
+                if (value != UseMdi)
+                    DocumentMode = value ? WFCDocumentMode.Mdi : WFCDocumentMode.Tabbed;
+            }
+        }
+
+        /// <summary>
+        /// Gets or sets how the frame shows documents. A frame that <see cref="CreateFrame"/> returns can have a mode of
+        /// its own.
+        /// </summary>
+        public WFCDocumentMode DocumentMode { get; set; }
 
         /// <summary>
         /// Gets or sets the folder for the user's settings, such as the layout of toolbars. The default is a folder
@@ -65,7 +80,7 @@
 
         /// <summary>Creates the main frame. Override this to use a frame with its own toolbars.</summary>
         /// <returns>A new frame whose <see cref="WFCFrame.App"/> is this application.</returns>
-        protected virtual WFCFrame CreateFrame() => new(UseMdi) { App = this };
+        protected virtual WFCFrame CreateFrame() => new(DocumentMode) { App = this };
 
         private static string ToFolderName(string? name)
         {

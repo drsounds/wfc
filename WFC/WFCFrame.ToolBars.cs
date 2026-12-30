@@ -5,14 +5,18 @@ namespace DrSounds.WFC
     public partial class WFCFrame
     {
         private WFCDockManager dockManager = null!;
+        private bool arrangingBars;
 
         /// <summary>Gets the toolbar with the file commands that every frame has.</summary>
         [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public WFCToolBar StandardToolBar { get; } = new() { Name = "Standard", Title = "Standard" };
 
         /// <summary>
         /// Gets or sets whether the user can edit toolbars. This does not affect moving, hiding, and locking them.
         /// </summary>
+        [Category("WFC")]
+        [Description("Whether the user can edit toolbars.")]
         [DefaultValue(true)]
         public bool AllowToolBarCustomization
         {
@@ -134,6 +138,8 @@ namespace DrSounds.WFC
         protected override void OnLoad(EventArgs e)
         {
             base.OnLoad(e);
+            if (!DesignMode)
+                DockDesignedToolBars();
             dockManager.Initialize(DesignMode ? null : BarStatePath);
         }
 
@@ -142,6 +148,10 @@ namespace DrSounds.WFC
         {
             base.OnShown(e);
             dockManager.FrameShown();
+            // An SDI application always has a document, unless the user has to choose its type.
+            if (!DesignMode && documentMode == WFCDocumentMode.Sdi && documentTemplates.Count == 0
+                && App is { DocTemplates: { Count: 1 } templates })
+                NewDocument(templates[0]);
         }
 
         /// <inheritdoc/>
@@ -162,6 +172,94 @@ namespace DrSounds.WFC
             base.OnFormClosed(e);
         }
 
+        /// <summary>Gets the toolbar for a control that was placed on the frame in the Windows Forms designer.</summary>
+        /// <param name="toolBarCtrl">The control.</param>
+        /// <returns>The toolbar, or null if the control is not docked in this frame.</returns>
+        /// <remarks>Toolbars are docked when the frame is initialized, or else when it loads.</remarks>
+        public WFCToolBar? GetToolBar(WFCToolBarCtrl toolBarCtrl)
+        {
+            ArgumentNullException.ThrowIfNull(toolBarCtrl);
+            return dockManager.Entries.Select(entry => entry.ToolBar)
+                .FirstOrDefault(toolBar => toolBar?.ToolBarCtrl == toolBarCtrl);
+        }
+
+        /// <summary>Docks the toolbars that were placed on the frame in the Windows Forms designer.</summary>
+        internal void DockDesignedToolBars()
+        {
+            Dictionary<DockStyle, WFCToolBar> previous = new();
+            // Controls with a higher index are laid out first.
+            foreach (WFCToolBarCtrl toolBarCtrl in Controls.OfType<WFCToolBarCtrl>().Reverse().ToArray())
+            {
+                DockStyle side = toolBarCtrl.Dock is DockStyle.None or DockStyle.Fill ? DockStyle.Top : toolBarCtrl.Dock;
+                bool visible = toolBarCtrl.VisibleRequested;
+                WFCToolBar toolBar = new(toolBarCtrl) { Name = toolBarCtrl.Name };
+                if (toolBar.Title.Length == 0)
+                    toolBar.Title = toolBarCtrl.Name;
+                if (!toolBarCtrl.StartsRow && previous.TryGetValue(side, out WFCToolBar? before))
+                    DockControlBarAfter(toolBar, before);
+                else
+                    DockControlBar(toolBar, side);
+                if (!visible)
+                    ShowControlBar(toolBar, false);
+                previous[side] = toolBar;
+            }
+            ArrangeBars();
+        }
+
+        /// <inheritdoc/>
+        protected override void OnLayout(LayoutEventArgs levent)
+        {
+            // The constructor of Form can already cause a layout.
+            if (dockManager is not null)
+                ArrangeBars();
+            base.OnLayout(levent);
+        }
+
+        /// <summary>
+        /// Lets menus, status bars, and toolbars take their space before the other controls, and the documents after
+        /// them. The designer puts the controls of a derived form in front of those of its base class, which would
+        /// otherwise cover the documents.
+        /// </summary>
+        private void ArrangeBars()
+        {
+            if (arrangingBars)
+                return;
+            Control[] current = Controls.Cast<Control>().ToArray();
+            Control[] arranged = current.OrderBy(Rank).ToArray();
+            if (current.SequenceEqual(arranged))
+                return;
+
+            arrangingBars = true;
+            SuspendLayout();
+            try
+            {
+                for (int i = 0; i < arranged.Length; i++)
+                    Controls.SetChildIndex(arranged[i], i);
+            }
+            finally
+            {
+                ResumeLayout(false);
+                arrangingBars = false;
+            }
+
+            // Controls with a higher index are laid out first.
+            int Rank(Control control) => control switch
+            {
+                MdiClient => 0,
+                _ when control == documentArea.Tabs || control == documentArea.Single => 0,
+                WFCToolBarCtrl => 2,
+                WFCReBar reBar when dockManager.GetReBar(reBar.Dock) == reBar => reBar.Dock switch
+                {
+                    DockStyle.Top => 5,
+                    DockStyle.Bottom => 4,
+                    _ => 3
+                },
+                StatusStrip => 6,
+                MenuStrip => 7,
+                _ => 1
+            };
+        }
+
         private void InitializeToolBars()
         {
             dockManager = new WFCDockManager(this, OnCommand, OnUpdateCommandUI, FinishUpdate);
@@ -170,7 +268,6 @@ namespace DrSounds.WFC
             // Controls with a higher index are laid out first: the menu, the top and bottom, the sides, the content.
             foreach (DockStyle side in new[] { DockStyle.Left, DockStyle.Right, DockStyle.Bottom, DockStyle.Top })
                 Controls.Add(dockManager.GetReBar(side));
-            menuStrip1.SendToBack();
 
             ContextMenuStrip menu = new(components);
             menu.Opening += (_, e) =>
@@ -178,14 +275,15 @@ namespace DrSounds.WFC
                 dockManager.FillMenu(menu.Items);
                 e.Cancel = false;
             };
-            menuStrip1.ContextMenuStrip = menu;
+            standardMenu.Strip.ContextMenuStrip = menu;
             foreach (DockStyle side in new[] { DockStyle.Left, DockStyle.Right, DockStyle.Bottom, DockStyle.Top })
                 dockManager.GetReBar(side).ContextMenuStrip = menu;
-            // The arrow of a submenu is only shown if it has items.
-            dockManager.FillMenu(toolBarsToolStripMenuItem.DropDownItems);
-            viewToolStripMenuItem.DropDownOpening += (_, _) => dockManager.FillMenu(toolBarsToolStripMenuItem.DropDownItems);
 
-            StandardToolBar.ToolBarCtrl.SetImageList(imageList1);
+            ComponentResourceManager resources = new(typeof(WFCFrame));
+            ImageList imageList = new(components) { ColorDepth = ColorDepth.Depth32Bit, ImageSize = new Size(16, 16) };
+            foreach (string name in new[] { "new", "open", "save", "print" })
+                imageList.Images.Add((Image)resources.GetObject($"{name}ToolStripButton.Image")!);
+            StandardToolBar.ToolBarCtrl.SetImageList(imageList);
             StandardToolBar.ToolBarCtrl.AddButtons(
                 CreateStandardButton(WFCCommand.FileNew, "New", 0),
                 CreateStandardButton(WFCCommand.FileOpen, "Open", 1),
@@ -213,7 +311,7 @@ namespace DrSounds.WFC
                 new() { Command = command, ToolTipText = toolTip, ImageIndex = imageIndex };
 
             WFCToolBarButton CreateFileCommand(WFCCommand command, string toolTip, int imageIndex) =>
-                new() { Command = command, ToolTipText = toolTip, Image = imageList1.Images[imageIndex] };
+                new() { Command = command, ToolTipText = toolTip, Image = imageList.Images[imageIndex] };
         }
     }
 }

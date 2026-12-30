@@ -10,6 +10,7 @@ namespace DrSounds.WFC
     /// This class addresses buttons by index; use <see cref="ToolBarCtrl"/> to address them by command identifier.
     /// Closing the window that contains the bar disposes it.
     /// </remarks>
+    [ToolboxItem(false)]
     public class WFCToolBar : Component
     {
         /// <summary>The command identifier that stands for a separator in <see cref="SetButtons"/>.</summary>
@@ -18,8 +19,16 @@ namespace DrSounds.WFC
         private bool updating;
 
         /// <summary>Initializes a toolbar without buttons.</summary>
-        public WFCToolBar()
+        public WFCToolBar() : this(new WFCToolBarCtrl())
         {
+        }
+
+        /// <summary>Initializes a toolbar for an existing control, such as one from the Windows Forms designer.</summary>
+        /// <param name="toolBarCtrl">The control, which the toolbar disposes.</param>
+        public WFCToolBar(WFCToolBarCtrl toolBarCtrl)
+        {
+            ArgumentNullException.ThrowIfNull(toolBarCtrl);
+            ToolBarCtrl = toolBarCtrl;
             ToolBarCtrl.Command += (_, e) =>
             {
                 if (DockManager is { } manager)
@@ -28,6 +37,8 @@ namespace DrSounds.WFC
                     OnCommand(e);
             };
             // Application.Idle is static, so it may only refer to the toolbar while its window exists.
+            if (ToolBarCtrl.IsHandleCreated)
+                Application.Idle += Application_Idle;
             ToolBarCtrl.HandleCreated += (_, _) => Application.Idle += Application_Idle;
             ToolBarCtrl.HandleDestroyed += (_, _) => Application.Idle -= Application_Idle;
         }
@@ -47,7 +58,7 @@ namespace DrSounds.WFC
 
         /// <summary>Gets the control that shows the buttons.</summary>
         [Browsable(false)]
-        public WFCToolBarCtrl ToolBarCtrl { get; } = new();
+        public WFCToolBarCtrl ToolBarCtrl { get; }
 
         /// <summary>Gets or sets the name that identifies the toolbar in a saved layout. Uses <see cref="Title"/> if empty.</summary>
         [DefaultValue("")]

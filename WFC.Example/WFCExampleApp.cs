@@ -9,7 +9,6 @@ namespace DrSounds.WFC.Example
     {
         public override bool InitInstance()
         {
-            UseMdi = true;
             WFCMultiDocTemplate<ExampleDocument, ExampleView> exampleDocTemplate = new WFCMultiDocTemplate<ExampleDocument, ExampleView>
             {
                 Icon = SystemIcons.Application,
@@ -17,9 +16,16 @@ namespace DrSounds.WFC.Example
                 Description = "An example document type"
             };
             AddDocTemplate(exampleDocTemplate);
+            AddDocTemplate(new WFCMultiDocTemplate<ContactDocument, ContactView>
+            {
+                Icon = SystemIcons.Application,
+                Title = "Contact",
+                Description = "A document that is edited in a form view",
+                FileExtension = ".contact"
+            });
             return true;
         }
 
-        protected override WFCFrame CreateFrame() => new ExampleFrame(UseMdi) { App = this };
+        protected override WFCFrame CreateFrame() => new ExampleFrame { App = this };
     }
 }

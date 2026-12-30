@@ -156,6 +156,18 @@ namespace DrSounds.WFC
             return entry.Band;
         }
 
+        /// <summary>Removes a toolbar from the frame without disposing it.</summary>
+        public void Remove(WFCToolBar toolBar)
+        {
+            if (Find(toolBar) is not { } entry)
+                return;
+            Undock(entry);
+            toolBar.ToolBarCtrl.Parent?.Controls.Remove(toolBar.ToolBarCtrl);
+            entries.Remove(entry);
+            defaultState?.Bars.RemoveAll(bar => bar.Name == entry.Name);
+            toolBar.DockManager = null;
+        }
+
         public void Float(WFCToolBar toolBar, Point location)
         {
             WFCBarEntry entry = GetOrAdd(toolBar);
@@ -710,6 +722,8 @@ namespace DrSounds.WFC
             const int WM_RBUTTONDOWN = 0x0204;
             const int WM_RBUTTONUP = 0x0205;
 
+            if (frame.Site is { DesignMode: true })
+                return false;
             bool left = m.Msg is WM_LBUTTONDOWN or WM_LBUTTONDBLCLK;
             bool right = m.Msg is WM_RBUTTONDOWN or WM_RBUTTONUP;
             if (!left && !(right && IsCustomizing))

@@ -1,6 +1,8 @@
-﻿namespace DrSounds.WFC.Example
+using DrSounds.WFC;
+
+namespace WfcNamespace
 {
-    partial class MainForm
+    partial class FormView1
     {
         /// <summary>
         ///  Required designer variable.
@@ -28,12 +30,20 @@
         /// </summary>
         private void InitializeComponent()
         {
-            components = new System.ComponentModel.Container();
+            SuspendLayout();
+            // 
+            // FormView1
+            // 
+            AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(800, 450);
-            Text = "Form1";
+            Name = "FormView1";
+            Size = new Size(400, 300);
+            ResumeLayout(false);
+            PerformLayout();
         }
 
         #endregion
+
+
     }
 }

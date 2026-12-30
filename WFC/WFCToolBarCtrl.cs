@@ -45,6 +45,9 @@ namespace DrSounds.WFC
             public override bool Pressed => forcePressed || base.Pressed;
         }
 
+        /// <summary>A drop-down button that this class created, unlike those that the application added itself.</summary>
+        private sealed class CommandSplitButton : ToolStripSplitButton;
+
         private readonly Dictionary<ToolStripItem, ButtonData> buttons = new();
         private readonly HashSet<ToolStripItem> hookedItems = new();
         private ImageList? ownedImageList;
@@ -56,6 +59,27 @@ namespace DrSounds.WFC
         /// <summary>Occurs before the arrow of a <see cref="WFCToolBarButtonStyle.DropDown"/> button opens its menu.</summary>
         /// <remarks>Fill the <see cref="ToolStripDropDownItem.DropDownItems"/> of the event's item to show a menu.</remarks>
         public event EventHandler<WFCToolBarCommandEventArgs>? DropDown;
+
+        /// <summary>
+        /// Gets or sets whether the toolbar starts a new row when it is placed on a <see cref="WFCFrame"/> in the Windows
+        /// Forms designer. Otherwise it continues the row of the previous toolbar.
+        /// </summary>
+        [Category("WFC")]
+        [Description("Whether the toolbar starts a new row of the frame, instead of continuing the previous one.")]
+        [DefaultValue(true)]
+        public bool StartsRow { get; set; } = true;
+
+        /// <summary>
+        /// Whether the toolbar is to be shown, unlike <see cref="Control.Visible"/>, which is false until the window is.
+        /// </summary>
+        internal bool VisibleRequested { get; private set; } = true;
+
+        /// <inheritdoc/>
+        protected override void SetVisibleCore(bool visible)
+        {
+            VisibleRequested = visible;
+            base.SetVisibleCore(visible);
+        }
 
         /// <summary>Gets the number of buttons, including separators and hidden buttons.</summary>
         [Browsable(false)]
@@ -427,7 +451,7 @@ namespace DrSounds.WFC
 
         /// <summary>Gets whether a button can be recreated from its description; other items can only be moved.</summary>
         internal static bool CanCopy(ToolStripItem item) =>
-            item is CommandButton or ToolStripSeparator or ToolStripSplitButton { HasDropDownItems: false };
+            item is CommandButton or ToolStripSeparator or CommandSplitButton { HasDropDownItems: false };
 
         /// <summary>Gets a description of a button that does not depend on this toolbar's image list.</summary>
         internal WFCToolBarButton GetPortableButton(int index)
@@ -638,7 +662,7 @@ namespace DrSounds.WFC
             ToolStripItem item = style switch
             {
                 WFCToolBarButtonStyle.Separator => new ToolStripSeparator(),
-                WFCToolBarButtonStyle.DropDown => new ToolStripSplitButton(),
+                WFCToolBarButtonStyle.DropDown => new CommandSplitButton(),
                 WFCToolBarButtonStyle.Button or WFCToolBarButtonStyle.Check or WFCToolBarButtonStyle.Group
                     or WFCToolBarButtonStyle.CheckGroup => new CommandButton(),
                 _ => throw new ArgumentException($"The button style '{style}' is not supported.", nameof(style))
@@ -693,7 +717,7 @@ namespace DrSounds.WFC
         private void ApplyAppearance(ToolStripItem item, ButtonData data)
         {
             // Items that the application created itself keep the appearance it gave them.
-            if (item is not (CommandButton or ToolStripSplitButton))
+            if (item is not (CommandButton or CommandSplitButton))
                 return;
 
             bool hasText = !string.IsNullOrEmpty(item.Text);
