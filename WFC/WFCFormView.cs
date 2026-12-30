@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 
 namespace DrSounds.WFC
 {
@@ -66,6 +67,13 @@ namespace DrSounds.WFC
             base.OnUpdate(document, hint);
         }
 
+        private const uint CF_UNICODETEXT = 13;
+
+        // Unlike the Clipboard class, this does not open the clipboard, so it cannot fail while the application is idle.
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool IsClipboardFormatAvailable(uint format);
+
         private TextBoxBase? FocusedTextBox
         {
             get
@@ -86,7 +94,7 @@ namespace DrSounds.WFC
         /// <inheritdoc/>
         public override bool CanCopy => FocusedTextBox is { SelectionLength: > 0 } and not TextBox { UseSystemPasswordChar: true };
         /// <inheritdoc/>
-        public override bool CanPaste => FocusedTextBox is { ReadOnly: false } && Clipboard.ContainsText();
+        public override bool CanPaste => FocusedTextBox is { ReadOnly: false } && IsClipboardFormatAvailable(CF_UNICODETEXT);
         /// <inheritdoc/>
         public override void Undo() => FocusedTextBox?.Undo();
         /// <inheritdoc/>

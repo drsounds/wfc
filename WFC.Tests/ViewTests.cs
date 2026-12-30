@@ -195,6 +195,7 @@ namespace DrSounds.WFC.Tests
             name.SelectAll();
             Assert.IsTrue(view.CanCopy);
             Assert.IsTrue(view.CanCut);
+            _ = view.CanPaste;
             name.SelectionLength = 0;
             Assert.IsFalse(view.CanCopy);
             Assert.IsFalse(frame.PressShortcut(Keys.Control | Keys.C), "The control gets a shortcut that the view cannot use.");
