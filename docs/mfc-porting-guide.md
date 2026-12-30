@@ -71,7 +71,7 @@ namespace is `DrSounds.WFC`.
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="DrSounds.WFC" Version="0.2.0" />
+    <PackageReference Include="DrSounds.WFC" Version="0.3.0" />
   </ItemGroup>
 </Project>
 ```
@@ -886,9 +886,9 @@ The same template works for text, XML, and other formats that do not use
 
 ## Where WFC does less than MFC
 
-This describes the version that this guide belongs to. `NewDocument`,
+This describes version 0.3.0. `NewDocument`,
 `OpenDocument`, `CloseDocument`, and the question about unsaved changes with
-tabs are newer than package version 0.2.0. Check the source before you work around something,
+tabs are not in version 0.2.0. Check the source before you work around something,
 because it may have been added since. If the application needs a feature that is
 missing here, tell the user, and suggest adding it to WFC instead of copying
 large parts of `WFCFrame`.
