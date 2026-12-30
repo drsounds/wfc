@@ -1,3 +1,13 @@
+# WFC
+
+[![CI](https://github.com/drsounds/wfc/actions/workflows/ci.yml/badge.svg)](https://github.com/drsounds/wfc/actions/workflows/ci.yml)
+[![Documentation](https://github.com/drsounds/wfc/actions/workflows/pages.yml/badge.svg)](https://drsounds.github.io/wfc/)
+[![NuGet version](https://img.shields.io/nuget/v/DrSounds.WFC?logo=nuget)](https://www.nuget.org/packages/DrSounds.WFC)
+[![NuGet downloads](https://img.shields.io/nuget/dt/DrSounds.WFC?logo=nuget)](https://www.nuget.org/packages/DrSounds.WFC)
+[![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/download/dotnet/10.0)
+[![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D4)](#requirements-and-running-the-example)
+[![License: MIT](https://img.shields.io/github/license/drsounds/wfc)](https://github.com/drsounds/wfc/blob/HEAD/LICENSE.txt)
+
 WFC is a WinForms document/view library inspired by MFC. It provides
 document templates, tabbed or MDI frames, binary serialization, and notifications
 between views of a document.
@@ -6,18 +16,47 @@ between views of a document.
 
 ## Purpose
 
-One of the purposes of this project is to ease porting older applications that
-rely on legacy frameworks such as MFC from C++ to C#, by translating some of
-the unique features of that nearly 35-year-old framework, such as the
-Document/View pattern. The .NET community, focused mostly on WPF, MAUI, and
-other modern paradigms, has no modernized equivalent, yet there is still a lot
-of interest in this older, proven paradigm, which .NET lacks in many respects.
+One of the main goals of WFC is to make it easier to port legacy C++ MFC
+applications to C#. Windows Forms covers controls and dialogs, but parts of MFC
+never made it to .NET, such as the Document/View architecture of `CDocument` and
+`CView`. Without a replacement, moving to .NET meant rebuilding those parts by
+hand, which has perhaps made many developers stay on an API from 1992 for longer
+than they wanted. WFC provides those missing parts as C# classes that work the
+way MFC developers expect.
 
 To port an application, or to have a coding agent do it, follow the
 [agent guide for porting from MFC](https://github.com/drsounds/wfc/blob/HEAD/docs/mfc-porting-guide.md).
 
 **Disclaimer:** WFC is not affiliated with, sponsored by, or endorsed by Microsoft.
 Microsoft, Windows, and MFC are trademarks of Microsoft.
+
+## Roadmap
+
+✅ done · 🔜 planned · 💡 idea
+
+**Available now**
+
+- ✅ 📄 Document/View framework: documents, views, and document templates (`CDocument`, `CView`, `CDocTemplate`)
+- ✅ 🪟 MDI child windows, or documents in tabs (`CMDIFrameWnd`, `CMDIChildWnd`)
+- ✅ 🧰 Customizable rebars and toolbars that dock, float, and remember their layout (`CReBar`, `CToolBar`)
+- ✅ 💾 Binary serialization for loading and saving documents (`CArchive`)
+- ✅ 🖨️ Print and Print Preview
+- ✅ 🤖 [Porting guide](https://github.com/drsounds/wfc/blob/HEAD/docs/mfc-porting-guide.md) for developers and coding agents
+
+**Next**
+
+- 🔜 👀 Several views of one document, with **Window > New Window**
+- 🔜 🎛️ Menu items updated through `OnUpdateCommandUI`, like toolbar buttons
+- 🔜 📊 Status bar with command descriptions and indicators (`CStatusBar`)
+- 🔜 🕘 Recent files in the **File** menu (`CRecentFileList`)
+
+**Later**
+
+- 💡 📌 Dockable panes (`CDockablePane`)
+- 💡 🎀 Ribbon (`CMFCRibbonBar`)
+
+Is something missing that your MFC application needs?
+[Open an issue](https://github.com/drsounds/wfc/issues).
 
 ## Requirements and running the example
 
