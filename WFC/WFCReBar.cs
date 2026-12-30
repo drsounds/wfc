@@ -301,7 +301,7 @@ namespace DrSounds.WFC
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            Cursor = HeaderFromPoint(e.Location) is null ? Cursors.Default : Cursors.SizeAll;
+            Cursor = HeaderFromPoint(e.Location) is { ShowGripper: true } ? Cursors.SizeAll : Cursors.Default;
         }
 
         /// <inheritdoc/>
@@ -310,13 +310,26 @@ namespace DrSounds.WFC
             base.OnMouseDown(e);
             if (e.Button != MouseButtons.Left || e.Clicks > 1 || HeaderFromPoint(e.Location) is not { } band)
                 return;
+            StartDrag(band, PointToScreen(e.Location));
+        }
+
+        /// <summary>Starts to drag the band of a control, unless the bands are locked.</summary>
+        internal void StartDrag(Control child, Point screenPoint)
+        {
+            if (!locked && bands.Find(band => band.Child == child) is { } band)
+                StartDrag(band, screenPoint);
+        }
+
+        private void StartDrag(WFCReBarBand band, Point screenPoint)
+        {
             if (BandDragStarting is { } start)
             {
-                start(band, PointToScreen(e.Location));
+                start(band, screenPoint);
                 return;
             }
 
-            int grabOffset = (IsVertical ? e.Y : e.X) - MainStart(band.Bounds);
+            Point location = PointToClient(screenPoint);
+            int grabOffset = (IsVertical ? location.Y : location.X) - MainStart(band.Bounds);
             (WFCReBarBand Band, bool Break, int Length)[] original =
                 bands.Select(item => (item, item.Break, item.Length)).ToArray();
             WFCMouseDrag.Start(this, point => DragBand(band, point, grabOffset), completed =>
@@ -408,7 +421,9 @@ namespace DrSounds.WFC
             : new Size(Math.Max(band.InitialChildSize.Width, 1), Math.Max(band.InitialChildSize.Height, 1));
 
         private WFCReBarBand? HeaderFromPoint(Point point) =>
-            bands.Find(band => band.Visible && HasGripper(band) && band.HeaderBounds.Contains(point));
+            // Without a gripper, the space around the toolbar drags it, like its empty parts.
+            bands.Find(band => band.Visible && !locked && (band.ShowGripper ? band.HeaderBounds.Contains(point)
+                : band.ToolBar is not null && band.Bounds.Contains(point)));
 
         private int IndexOf(WFCReBarBand band)
         {

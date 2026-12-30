@@ -128,6 +128,8 @@ namespace DrSounds.WFC
                 e.Enable(enabled);
             if (e.CommandId == WFCCommandId.ViewStatusBar && !HasRoutedHandler(e.CommandId))
                 e.CmdUI.SetCheck(StatusBar?.VisibleRequested == true);
+            if (e.CommandId == WFCCommandId.ViewToolBar && !HasRoutedHandler(e.CommandId))
+                e.CmdUI.SetCheck(MainToolBar?.Band.Visible == true);
         }
 
         /// <inheritdoc/>
@@ -144,6 +146,10 @@ namespace DrSounds.WFC
             Application.Idle -= Application_Idle;
             base.OnHandleDestroyed(e);
         }
+
+        /// <summary>The toolbar of <c>ID_VIEW_TOOLBAR</c>.</summary>
+        private WFCBarEntry? MainToolBar =>
+            dockManager.Entries.FirstOrDefault(entry => entry is { ToolBar: not null, IsUserDefined: false });
 
         private bool HasRoutedHandler(int commandId) =>
             OnCmdMsg(new WFCCommandMessage(WFCCommandMessageKind.QueryHandler, commandId));
@@ -165,6 +171,10 @@ namespace DrSounds.WFC
                 case WFCCommandId.EditCut: ExecuteEdit(view => view.CanCut, view => view.Cut()); break;
                 case WFCCommandId.EditCopy: ExecuteEdit(view => view.CanCopy, view => view.Copy()); break;
                 case WFCCommandId.EditPaste: ExecuteEdit(view => view.CanPaste, view => view.Paste()); break;
+                case WFCCommandId.ViewToolBar:
+                    if (MainToolBar is { } mainToolBar)
+                        dockManager.Show(mainToolBar.ToolBar!, !mainToolBar.Band.Visible);
+                    break;
                 case WFCCommandId.ViewToolBars: break;
                 case WFCCommandId.ViewStatusBar:
                     if (StatusBar is { } statusBar)
@@ -186,6 +196,7 @@ namespace DrSounds.WFC
         {
             WFCCommandId.FileNew or WFCCommandId.FileOpen or WFCCommandId.FilePrintSetup or WFCCommandId.AppExit
                 or WFCCommandId.ViewToolBars => true,
+            WFCCommandId.ViewToolBar => MainToolBar is not null,
             WFCCommandId.ViewStatusBar => StatusBar is not null,
             WFCCommandId.IndicatorCaps => IsKeyLocked(Keys.CapsLock),
             WFCCommandId.IndicatorNum => IsKeyLocked(Keys.NumLock),

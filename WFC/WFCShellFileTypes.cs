@@ -12,6 +12,34 @@ namespace DrSounds.WFC
         [DllImport("shell32.dll")]
         private static extern void SHChangeNotify(int eventId, uint flags, nint item1, nint item2);
 
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct SHFILEINFO
+        {
+            public nint Icon;
+            public int IconIndex;
+            public uint Attributes;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+            public string DisplayName;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)]
+            public string TypeName;
+        }
+
+        [DllImport("shell32.dll", EntryPoint = "SHGetFileInfoW", CharSet = CharSet.Unicode)]
+        private static extern nint SHGetFileInfo(string path, uint attributes, ref SHFILEINFO info, int size, uint flags);
+
+        /// <summary>Gets the name of a file as Windows Explorer shows it, with or without the extension.</summary>
+        public static string GetDisplayName(string filePath)
+        {
+            const uint FILE_ATTRIBUTE_NORMAL = 0x80;
+            const uint SHGFI_DISPLAYNAME = 0x200;
+            const uint SHGFI_USEFILEATTRIBUTES = 0x10;
+            SHFILEINFO info = default;
+            // With the attributes, Windows only looks at the name and not at the file, which can be on a slow drive.
+            nint result = SHGetFileInfo(filePath, FILE_ATTRIBUTE_NORMAL, ref info, Marshal.SizeOf<SHFILEINFO>(),
+                SHGFI_DISPLAYNAME | SHGFI_USEFILEATTRIBUTES);
+            return result != 0 && !string.IsNullOrEmpty(info.DisplayName) ? info.DisplayName : Path.GetFileName(filePath);
+        }
+
         public static void Register(IEnumerable<WFCDocTemplate> templates, string iconDirectory, bool shellOpen, bool print)
         {
             string program = Environment.ProcessPath

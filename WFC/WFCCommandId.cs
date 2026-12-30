@@ -32,8 +32,10 @@ namespace DrSounds.WFC
         public const int EditUndo = 0xE12B;
         /// <summary>Redoes the last undone change (<c>ID_EDIT_REDO</c>).</summary>
         public const int EditRedo = 0xE12C;
-        /// <summary>Lists the toolbars in the submenu of a menu item (<c>ID_VIEW_TOOLBAR</c>).</summary>
-        public const int ViewToolBars = 0xE800;
+        /// <summary>Shows or hides the main toolbar (<c>ID_VIEW_TOOLBAR</c>).</summary>
+        public const int ViewToolBar = 0xE800;
+        /// <summary>Lists the toolbars in the submenu of a menu item. This command does not exist in MFC.</summary>
+        public const int ViewToolBars = 0xE8FF;
         /// <summary>Shows or hides the status bar (<c>ID_VIEW_STATUS_BAR</c>).</summary>
         public const int ViewStatusBar = 0xE801;
         /// <summary>Opens another MDI window for the active document (<c>ID_WINDOW_NEW</c>).</summary>

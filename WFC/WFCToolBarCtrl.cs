@@ -1,4 +1,7 @@
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 
 namespace DrSounds.WFC
 {
@@ -45,15 +48,119 @@ namespace DrSounds.WFC
             }
 
             public override bool Pressed => forcePressed || base.Pressed;
+
+            [AllowNull]
+            public override Image Image
+            {
+                get => disabledImage.Get(this, base.Image)!;
+                set => base.Image = value;
+            }
+
+            private readonly DisabledImage disabledImage = new();
+
+            protected override void OnPaint(PaintEventArgs e) => disabledImage.Paint(() => base.OnPaint(e));
+
+            protected override void Dispose(bool disposing)
+            {
+                base.Dispose(disposing);
+                if (disposing)
+                    disabledImage.Dispose();
+            }
         }
 
         /// <summary>A drop-down button that this class created, unlike those that the application added itself.</summary>
-        private sealed class CommandSplitButton : ToolStripSplitButton;
+        private sealed class CommandSplitButton : ToolStripSplitButton
+        {
+            private readonly DisabledImage disabledImage = new();
+
+            [AllowNull]
+            public override Image Image
+            {
+                get => disabledImage.Get(this, base.Image)!;
+                set => base.Image = value;
+            }
+
+            protected override void OnPaint(PaintEventArgs e) => disabledImage.Paint(() => base.OnPaint(e));
+
+            protected override void Dispose(bool disposing)
+            {
+                base.Dispose(disposing);
+                if (disposing)
+                    disabledImage.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// Replaces the image of a disabled button while it is painted. As in MFC, only the dark parts of the image are drawn,
+        /// while Windows Forms draws white as light grey.
+        /// </summary>
+        private sealed class DisabledImage : IDisposable
+        {
+            private Image? source;
+            private Image? image;
+            private bool painting;
+
+            public void Paint(Action paint)
+            {
+                painting = true;
+                try
+                {
+                    paint();
+                }
+                finally
+                {
+                    painting = false;
+                }
+            }
+
+            public Image? Get(ToolStripItem item, Image? normal)
+            {
+                if (!painting || normal is null || item.Enabled)
+                    return normal;
+                if (source != normal)
+                {
+                    image?.Dispose();
+                    image = KeepDarkParts(normal);
+                    source = normal;
+                }
+                return image;
+            }
+
+            public void Dispose()
+            {
+                image?.Dispose();
+                image = null;
+                source = null;
+            }
+
+            /// <summary>Makes a black image that is the more transparent the lighter the original is.</summary>
+            private static Bitmap KeepDarkParts(Image normal)
+            {
+                // The brightness is subtracted from the opacity, and white becomes transparent. The factor keeps colors visible.
+                const float Strength = 1.5f;
+                ColorMatrix matrix = new(
+                [
+                    [0, 0, 0, -0.299f * Strength, 0],
+                    [0, 0, 0, -0.587f * Strength, 0],
+                    [0, 0, 0, -0.114f * Strength, 0],
+                    [0, 0, 0, Strength, 0],
+                    [0, 0, 0, 0, 1]
+                ]);
+                Bitmap result = new(normal.Width, normal.Height, PixelFormat.Format32bppArgb);
+                using ImageAttributes attributes = new();
+                attributes.SetColorMatrix(matrix);
+                using Graphics graphics = Graphics.FromImage(result);
+                graphics.DrawImage(normal, new Rectangle(Point.Empty, normal.Size), 0, 0, normal.Width, normal.Height,
+                    GraphicsUnit.Pixel, attributes);
+                return result;
+            }
+        }
 
         private readonly Dictionary<ToolStripItem, ButtonData> buttons = new();
         private readonly HashSet<ToolStripItem> hookedItems = new();
         private ImageList? ownedImageList;
         private Size buttonSize;
+        private bool flat = true;
 
         /// <summary>Occurs when the user clicks a button that has a command identifier.</summary>
         public event EventHandler<WFCToolBarCommandEventArgs>? Command;
@@ -70,6 +177,25 @@ namespace DrSounds.WFC
         [Description("Whether the toolbar starts a new row of the frame, instead of continuing the previous one.")]
         [DefaultValue(true)]
         public bool StartsRow { get; set; } = true;
+
+        /// <summary>
+        /// Gets or sets whether separators are lines, like the MFC <c>TBSTYLE_FLAT</c> style. Set this to
+        /// <see langword="false"/> to show them as gaps.
+        /// </summary>
+        [Category("WFC")]
+        [Description("Whether separators are lines. Otherwise they are gaps, as in an MFC toolbar without TBSTYLE_FLAT.")]
+        [DefaultValue(true)]
+        public bool Flat
+        {
+            get => flat;
+            set
+            {
+                if (flat == value)
+                    return;
+                flat = value;
+                Invalidate();
+            }
+        }
 
         /// <summary>
         /// Whether the toolbar is to be shown, unlike <see cref="Control.Visible"/>, which is false until the window is.
@@ -501,7 +627,19 @@ namespace DrSounds.WFC
         /// <inheritdoc/>
         protected override void OnPaint(PaintEventArgs e)
         {
-            base.OnPaint(e);
+            if (flat)
+            {
+                base.OnPaint(e);
+            }
+            else
+            {
+                // The background has already been painted, so the separators become gaps, whatever draws them.
+                GraphicsState state = e.Graphics.Save();
+                foreach (ToolStripSeparator separator in Items.OfType<ToolStripSeparator>().Where(IsOnToolBar))
+                    e.Graphics.ExcludeClip(separator.Bounds);
+                base.OnPaint(e);
+                e.Graphics.Restore(state);
+            }
             if (insertionMark < 0)
                 return;
 
@@ -515,6 +653,19 @@ namespace DrSounds.WFC
                 ? new Rectangle(bounds.X, atEnd ? bounds.Bottom - thickness : bounds.Y, bounds.Width, thickness)
                 : new Rectangle(atEnd ? bounds.Right - thickness : bounds.X, bounds.Y, thickness, bounds.Height);
             e.Graphics.FillRectangle(SystemBrushes.WindowText, mark);
+        }
+
+        /// <summary>Starts to drag the toolbar if the user presses an empty part of it, as in MFC.</summary>
+        /// <param name="e">The event data.</param>
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button != MouseButtons.Left || e.Clicks > 1 || DesignMode || GetItemAt(e.Location) is not (null or ToolStripSeparator))
+                return;
+            if (Parent is WFCReBar reBar)
+                reBar.StartDrag(this, PointToScreen(e.Location));
+            else if (Parent is WFCMiniFrame miniFrame)
+                miniFrame.StartDrag(PointToScreen(e.Location));
         }
 
         /// <inheritdoc/>

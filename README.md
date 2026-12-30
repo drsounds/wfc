@@ -68,7 +68,7 @@ Microsoft, Windows, and MFC are trademarks of Microsoft.
 - ✅ 📝 Form views, scroll views, and dialogs with data exchange (`CFormView`, `CScrollView`, `CDialog`)
 - ✅ 🧰 Customizable rebars and toolbars that dock, float, and remember their layout (`CReBar`, `CToolBar`)
 - ✅ 🎛️ Command routing with enums, for menus, toolbars, and shortcuts (`ON_COMMAND`, `ON_UPDATE_COMMAND_UI`)
-- ✅ 💾 Binary serialization for loading and saving documents (`CArchive`)
+- ✅ 💾 Binary serialization for loading and saving documents, also in the file format of MFC (`CArchive`)
 - ✅ 🖨️ Print, Print Preview, and Print Setup
 - ✅ 👀 Several windows for one document, with **Window > New Window**
 - ✅ 📊 Status bar with command descriptions and indicators (`CStatusBar`)
@@ -139,9 +139,17 @@ public class TextDocument : WFCDocument
 
 `Serialize` is used for both saving and loading. Serialize fields in the same
 order in both modes; assign loaded values back to the document. The archive
-supports `bool`, `byte`, `int`, `long`, `double`, and non-null `string` values.
+supports numbers, `bool`, non-null `string` values, `Point`, `Size`, and `Rectangle`,
+lists with `SerializeList`, and references to objects with `SerializeObject`.
 The format is binary, not plain text. If you change it, account for existing
-files (for example, by storing a format version).
+files (for example, by storing a format version). For another format, such as XML, use
+`archive.BaseStream`.
+
+To open and save the files of an MFC application, set `ArchiveFormat` of the template to
+`WFCArchiveFormat.MfcUnicode` or `MfcAnsi`, and serialize the same values in the same order
+as the C++ code. The
+[porting guide](https://github.com/drsounds/wfc/blob/HEAD/docs/mfc-porting-guide.md#files-of-the-old-application)
+has the details.
 
 ### 2. Add a view
 
@@ -272,7 +280,8 @@ save changes. If the application has one document type, the frame starts with a
 new document. In all modes, **File > New** only asks for a type if there are several.
 
 With tabs and MDI, new documents are numbered, such as *Text document1*. Override
-`SetDefaultTitle` of the template to change this.
+`SetDefaultTitle` of the template to change this. A document from a file has the name that
+Windows Explorer shows, with or without the extension.
 
 With MDI, the Window menu lists
 open children and provides cascade, tile, and arrange-icons commands. **New Window**
@@ -346,8 +355,9 @@ any Windows Forms application. Three things are specific to WFC:
   previous toolbar. An ordinary `ToolStrip` stays where you put it.
 
 **View > Toolbars** is a menu item with the command `WFCCommand.ViewToolBars`, which
-fills its submenu. The `Text` of the frame is the name of the application; WFC adds the
-title of the document.
+fills its submenu. `WFCCommand.ViewToolBar` is a single item that shows and hides the main
+toolbar, as in MFC. The `Text` of the frame is the name of the application; WFC adds the
+title of the document. Set `PrefixTitle` to `False` to show the name of the application first.
 
 To make an existing form the main window, change its base class to `WFCFrame`, set
 `UseStandardBars` to `False` if it has a menu, add a `WFCCommandProvider`, and return
@@ -532,7 +542,8 @@ protected override WFCFrame CreateFrame() => new TextFrame(UseMdi) { App = this 
 another toolbar. `DockControlBar` also accepts other controls, such as a text
 box. For image buttons, call `LoadToolBar` with a bitmap strip, the size of one
 image, and the command identifiers, where `WFCToolBar.Separator` inserts a
-separator.
+separator. For the look of an older MFC toolbar, set `ShowGripper` of the band that
+`DockControlBar` returns and `Flat` of its `ToolBarCtrl` to `false`; separators are then gaps.
 
 ### Docking and customization
 
@@ -540,7 +551,7 @@ separator.
 
 Users can do the following without any code in the application:
 
-- Drag the gripper of a toolbar to resize it, to move it to another row or side
+- Drag the gripper or an empty part of a toolbar to resize it, to move it to another row or side
   of the window, or to float it. Hold Ctrl to prevent docking, and press Esc to
   cancel. Double-click the title of a floating toolbar to dock it again.
 - Right-click a toolbar, or open **View > Toolbars**, to show, hide, and lock
