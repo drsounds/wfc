@@ -16,6 +16,8 @@ namespace DrSounds.WFC
         public const int FileSave = 0xE103;
         /// <summary>Saves the active document under another name (<c>ID_FILE_SAVE_AS</c>).</summary>
         public const int FileSaveAs = 0xE104;
+        /// <summary>Lets the user choose the printer, paper, and orientation (<c>ID_FILE_PRINT_SETUP</c>).</summary>
+        public const int FilePrintSetup = 0xE106;
         /// <summary>Prints the active view (<c>ID_FILE_PRINT</c>).</summary>
         public const int FilePrint = 0xE107;
         /// <summary>Previews printing the active view (<c>ID_FILE_PRINT_PREVIEW</c>).</summary>
@@ -32,6 +34,10 @@ namespace DrSounds.WFC
         public const int EditRedo = 0xE12C;
         /// <summary>Lists the toolbars in the submenu of a menu item (<c>ID_VIEW_TOOLBAR</c>).</summary>
         public const int ViewToolBars = 0xE800;
+        /// <summary>Shows or hides the status bar (<c>ID_VIEW_STATUS_BAR</c>).</summary>
+        public const int ViewStatusBar = 0xE801;
+        /// <summary>Opens another MDI window for the active document (<c>ID_WINDOW_NEW</c>).</summary>
+        public const int WindowNew = 0xE130;
         /// <summary>Arranges the icons of minimized MDI windows (<c>ID_WINDOW_ARRANGE</c>).</summary>
         public const int WindowArrangeIcons = 0xE131;
         /// <summary>Cascades the MDI windows (<c>ID_WINDOW_CASCADE</c>).</summary>
@@ -40,6 +46,14 @@ namespace DrSounds.WFC
         public const int WindowTileHorizontal = 0xE133;
         /// <summary>Tiles the MDI windows side by side (<c>ID_WINDOW_TILE_VERT</c>).</summary>
         public const int WindowTileVertical = 0xE134;
+        /// <summary>The status bar pane for Caps Lock (<c>ID_INDICATOR_CAPS</c>).</summary>
+        public const int IndicatorCaps = 0xE701;
+        /// <summary>The status bar pane for Num Lock (<c>ID_INDICATOR_NUM</c>).</summary>
+        public const int IndicatorNum = 0xE702;
+        /// <summary>The status bar pane for Scroll Lock (<c>ID_INDICATOR_SCRL</c>).</summary>
+        public const int IndicatorScroll = 0xE703;
+        /// <summary>The status bar pane for the Insert key (<c>ID_INDICATOR_OVR</c>).</summary>
+        public const int IndicatorOverwrite = 0xE704;
         /// <summary>Shows information about the application (<c>ID_APP_ABOUT</c>). The application must handle it.</summary>
         public const int AppAbout = 0xE140;
         /// <summary>Closes the frame (<c>ID_APP_EXIT</c>).</summary>

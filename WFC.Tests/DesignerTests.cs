@@ -199,6 +199,7 @@ namespace DrSounds.WFC.Tests
                 WFCToolBarCtrl bar = (WFCToolBarCtrl)host.Container.Components["mainToolBar"]!;
                 Assert.AreSame(root, bar.Parent, "Toolbars must stay editable in the designer.");
                 SetProperty(bar, "Dock", DockStyle.Left);
+                SetProperty(copy, "Prompt", "Wrap lines\r\nWrap");
                 saved = Save(surface);
             }
 
@@ -221,6 +222,8 @@ namespace DrSounds.WFC.Tests
             Assert.AreEqual(1, view.CopyCount);
             int wordWraps = 0;
             app.Map.OnCommand(ExampleCommand.WordWrap, () => wordWraps++);
+            Assert.AreEqual("Wrap lines", frame.GetMessageString((int)ExampleCommand.WordWrap));
+            Assert.AreEqual("Wrap", frame.GetToolTipString((int)ExampleCommand.WordWrap));
             ((ToolStripMenuItem)frame.MainMenuStrip.Items[0]).DropDownItems[0].PerformClick();
             Assert.AreEqual(1, wordWraps);
         }
@@ -242,6 +245,8 @@ namespace DrSounds.WFC.Tests
                 "this.menuStrip1.MdiWindowListItem = this.windowToolStripMenuItem;",
                 "this.editToolBar.StartsRow = false;",
                 "this.commandProvider1.ContainerControl = this;",
+                "this.commandProvider1.SetCommandId(this.capsPane, DrSounds.WFC.WFCCommand.IndicatorCaps);",
+                "this.Controls.Add(this.statusBar1);",
                 "((System.ComponentModel.ISupportInitialize)(this.commandProvider1)).EndInit();",
                 "this.UseStandardBars = false;"
             })
@@ -383,7 +388,7 @@ namespace DrSounds.WFC.Tests
             // A property such as AutoScaleMode has the name of its type.
             Fields.ContainsKey(name) ? null : new[]
             {
-                typeof(WFCFrame), typeof(ExampleFrame), typeof(Form), typeof(Point), typeof(SystemColors), typeof(IContainer), typeof(Container)
+                typeof(WFCFrame), typeof(ExampleFrame), typeof(Form), typeof(Point), typeof(SystemColors), typeof(ContentAlignment), typeof(IContainer), typeof(Container)
             }.Select(known => known.Assembly.GetType(name.Contains('.') ? name : $"{known.Namespace}.{name}"))
             .FirstOrDefault(type => type is not null);
     }

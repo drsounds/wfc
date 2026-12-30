@@ -140,6 +140,7 @@ namespace DrSounds.WFC
             base.OnLoad(e);
             if (!DesignMode)
                 DockDesignedToolBars();
+            InitializeTemplateMenus();
             dockManager.Initialize(DesignMode ? null : BarStatePath);
         }
 
@@ -148,8 +149,11 @@ namespace DrSounds.WFC
         {
             base.OnShown(e);
             dockManager.FrameShown();
+            if (DesignMode)
+                return;
+            App?.OnFrameShown(this);
             // An SDI application always has a document, unless the user has to choose its type.
-            if (!DesignMode && documentMode == WFCDocumentMode.Sdi && documentTemplates.Count == 0
+            if (!IsDisposed && documentMode == WFCDocumentMode.Sdi && documentTemplates.Count == 0
                 && App is { DocTemplates: { Count: 1 } templates })
                 NewDocument(templates[0]);
         }
@@ -169,6 +173,7 @@ namespace DrSounds.WFC
                     System.Diagnostics.Trace.TraceWarning($"The toolbars could not be saved: {exception.Message}");
                 }
             }
+            App?.OnFrameClosed(this);
             base.OnFormClosed(e);
         }
 

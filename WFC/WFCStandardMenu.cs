@@ -17,6 +17,7 @@ namespace DrSounds.WFC
         public ToolStripMenuItem SaveAs { get; } = new("Save As...") { Name = "saveAsToolStripMenuItem", ShortcutKeys = Keys.Control | Keys.Shift | Keys.S };
         public ToolStripMenuItem Print { get; } = new("Print") { Name = "printToolStripMenuItem", ShortcutKeys = Keys.Control | Keys.P };
         public ToolStripMenuItem PrintPreview { get; } = new("Print Preview");
+        public ToolStripMenuItem PrintSetup { get; } = new("Print Setup...");
         public ToolStripMenuItem Exit { get; } = new("Exit") { Name = "exitToolStripMenuItem", ShortcutKeys = Keys.Alt | Keys.F4 };
         public ToolStripMenuItem Edit { get; } = new("Edit") { Name = "editToolStripMenuItem" };
         public ToolStripMenuItem Undo { get; } = new("Undo") { Name = "undoToolStripMenuItem", ShortcutKeys = Keys.Control | Keys.Z };
@@ -26,9 +27,12 @@ namespace DrSounds.WFC
         public ToolStripMenuItem Paste { get; } = new("Paste") { Name = "pasteToolStripMenuItem1", ShortcutKeys = Keys.Control | Keys.V };
         public ToolStripMenuItem View { get; } = new("View") { Name = "viewToolStripMenuItem" };
         public ToolStripMenuItem ToolBars { get; } = new("Toolbars") { Name = "toolBarsToolStripMenuItem" };
+        /// <summary>Only shown if the frame has a <see cref="WFCStatusBar"/>.</summary>
+        public ToolStripMenuItem StatusBar { get; } = new("Status Bar") { Name = "statusBarToolStripMenuItem", Available = false };
         public ToolStripMenuItem Window { get; } = new("Window") { Name = "windowToolStripMenuItem" };
         public ToolStripMenuItem Help { get; } = new("Help") { Name = "helpToolStripMenuItem" };
         public ToolStripMenuItem About { get; } = new("About") { Name = "aboutToolStripMenuItem" };
+        public ToolStripMenuItem NewWindow { get; } = new("New Window");
         public ToolStripMenuItem Cascade { get; } = new("Cascade");
         public ToolStripMenuItem TileHorizontally { get; } = new("Tile Horizontally");
         public ToolStripMenuItem TileVertically { get; } = new("Tile Vertically");
@@ -37,9 +41,9 @@ namespace DrSounds.WFC
         public WFCStandardMenu()
         {
             File.DropDownItems.AddRange([New, Open, Close, Save, SaveAs, new ToolStripSeparator(),
-                Print, PrintPreview, new ToolStripSeparator(), Exit]);
+                Print, PrintPreview, PrintSetup, new ToolStripSeparator(), Exit]);
             Edit.DropDownItems.AddRange([Undo, Redo, new ToolStripSeparator(), Cut, Copy, Paste]);
-            View.DropDownItems.Add(ToolBars);
+            View.DropDownItems.AddRange([ToolBars, StatusBar]);
             Help.DropDownItems.Add(About);
             Strip.Items.AddRange([File, Edit, View, Window, Help]);
         }
@@ -54,6 +58,7 @@ namespace DrSounds.WFC
             (SaveAs, WFCCommand.FileSaveAs),
             (Print, WFCCommand.FilePrint),
             (PrintPreview, WFCCommand.FilePrintPreview),
+            (PrintSetup, WFCCommand.FilePrintSetup),
             (Exit, WFCCommand.AppExit),
             (Undo, WFCCommand.EditUndo),
             (Redo, WFCCommand.EditRedo),
@@ -61,6 +66,8 @@ namespace DrSounds.WFC
             (Copy, WFCCommand.EditCopy),
             (Paste, WFCCommand.EditPaste),
             (ToolBars, WFCCommand.ViewToolBars),
+            (StatusBar, WFCCommand.ViewStatusBar),
+            (NewWindow, WFCCommand.WindowNew),
             (Cascade, WFCCommand.WindowCascade),
             (TileHorizontally, WFCCommand.WindowTileHorizontal),
             (TileVertically, WFCCommand.WindowTileVertical),
@@ -75,7 +82,7 @@ namespace DrSounds.WFC
             Window.Visible = mode != WFCDocumentMode.Sdi;
             Strip.MdiWindowListItem = mode == WFCDocumentMode.Mdi ? Window : null;
             if (mode == WFCDocumentMode.Mdi)
-                Window.DropDownItems.AddRange([Cascade, TileHorizontally, TileVertically, ArrangeIcons]);
+                Window.DropDownItems.AddRange([NewWindow, Cascade, TileHorizontally, TileVertically, ArrangeIcons]);
             else
                 Window.DropDownItems.Clear();
         }

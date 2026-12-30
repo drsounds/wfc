@@ -123,7 +123,7 @@ namespace DrSounds.WFC
     /// commands.
     /// </typeparam>
     /// <remarks>
-    /// Use this class directly as the view of a document template. If the form closes itself, the frame closes the document.
+    /// Use this class directly as the view of a document template. If the form closes itself, the frame closes its window, and the document with the last one.
     /// </remarks>
     public class WFCFormView<TForm> : WFCFormView where TForm : Form, new()
     {
@@ -180,8 +180,8 @@ namespace DrSounds.WFC
             // The form is still running its own code.
             BeginInvoke(() =>
             {
-                if (Document is { } document)
-                    frame.CloseDocument(document);
+                if (Document is not null)
+                    frame.CloseWindow(this);
             });
         }
     }

@@ -39,7 +39,10 @@
             // 
             listView1.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             listView1.Columns.AddRange(new ColumnHeader[] { columnHeader1, columnHeader2 });
+            listView1.FullRowSelect = true;
+            listView1.HideSelection = false;
             listView1.Location = new Point(12, 32);
+            listView1.MultiSelect = false;
             listView1.Name = "listView1";
             listView1.Size = new Size(451, 353);
             listView1.TabIndex = 0;
@@ -85,13 +88,16 @@
             // 
             // CreateNew
             // 
+            AcceptButton = button2;
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
+            CancelButton = button1;
             ClientSize = new Size(475, 428);
             Controls.Add(button2);
             Controls.Add(button1);
             Controls.Add(listView1);
             Name = "CreateNew";
+            StartPosition = FormStartPosition.CenterParent;
             Text = "Create new file";
             ResumeLayout(false);
         }

@@ -45,6 +45,7 @@ namespace WfcApp1
             toolStripSeparator1 = new ToolStripSeparator();
             printToolStripMenuItem = new ToolStripMenuItem();
             printPreviewToolStripMenuItem = new ToolStripMenuItem();
+            printSetupToolStripMenuItem = new ToolStripMenuItem();
             toolStripSeparator2 = new ToolStripSeparator();
             exitToolStripMenuItem = new ToolStripMenuItem();
             editToolStripMenuItem = new ToolStripMenuItem();
@@ -57,8 +58,10 @@ namespace WfcApp1
             insertDateToolStripMenuItem = new ToolStripMenuItem();
             viewToolStripMenuItem = new ToolStripMenuItem();
             toolBarsToolStripMenuItem = new ToolStripMenuItem();
+            statusBarToolStripMenuItem = new ToolStripMenuItem();
 #if (IsMdi)
             windowToolStripMenuItem = new ToolStripMenuItem();
+            newWindowToolStripMenuItem = new ToolStripMenuItem();
             cascadeToolStripMenuItem = new ToolStripMenuItem();
             tileHorizontallyToolStripMenuItem = new ToolStripMenuItem();
             tileVerticallyToolStripMenuItem = new ToolStripMenuItem();
@@ -79,10 +82,16 @@ namespace WfcApp1
             cutToolStripButton = new ToolStripButton();
             copyToolStripButton = new ToolStripButton();
             pasteToolStripButton = new ToolStripButton();
+            statusBar1 = new WFCStatusBar();
+            messagePane = new WFCStatusBarPane();
+            capsPane = new WFCStatusBarPane();
+            numPane = new WFCStatusBarPane();
+            scrollPane = new WFCStatusBarPane();
             ((System.ComponentModel.ISupportInitialize)commandProvider1).BeginInit();
             menuStrip1.SuspendLayout();
             standardToolBar.SuspendLayout();
             editToolBar.SuspendLayout();
+            statusBar1.SuspendLayout();
             SuspendLayout();
             // 
             // commandProvider1
@@ -109,10 +118,10 @@ namespace WfcApp1
             // fileToolStripMenuItem
             // 
 #if (IsTabbed || IsMdi)
-            fileToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { newToolStripMenuItem, openToolStripMenuItem, closeToolStripMenuItem, saveToolStripMenuItem, saveAsToolStripMenuItem, toolStripSeparator1, printToolStripMenuItem, printPreviewToolStripMenuItem, toolStripSeparator2, exitToolStripMenuItem });
+            fileToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { newToolStripMenuItem, openToolStripMenuItem, closeToolStripMenuItem, saveToolStripMenuItem, saveAsToolStripMenuItem, toolStripSeparator1, printToolStripMenuItem, printPreviewToolStripMenuItem, printSetupToolStripMenuItem, toolStripSeparator2, exitToolStripMenuItem });
 #endif
 #if (IsSdi)
-            fileToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { newToolStripMenuItem, openToolStripMenuItem, saveToolStripMenuItem, saveAsToolStripMenuItem, toolStripSeparator1, printToolStripMenuItem, printPreviewToolStripMenuItem, toolStripSeparator2, exitToolStripMenuItem });
+            fileToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { newToolStripMenuItem, openToolStripMenuItem, saveToolStripMenuItem, saveAsToolStripMenuItem, toolStripSeparator1, printToolStripMenuItem, printPreviewToolStripMenuItem, printSetupToolStripMenuItem, toolStripSeparator2, exitToolStripMenuItem });
 #endif
             fileToolStripMenuItem.Name = "fileToolStripMenuItem";
             fileToolStripMenuItem.Size = new Size(44, 20);
@@ -179,6 +188,13 @@ namespace WfcApp1
             printPreviewToolStripMenuItem.Name = "printPreviewToolStripMenuItem";
             printPreviewToolStripMenuItem.Size = new Size(180, 22);
             printPreviewToolStripMenuItem.Text = "Print Pre&view";
+            // 
+            // printSetupToolStripMenuItem
+            // 
+            commandProvider1.SetCommandId(printSetupToolStripMenuItem, WFCCommand.FilePrintSetup);
+            printSetupToolStripMenuItem.Name = "printSetupToolStripMenuItem";
+            printSetupToolStripMenuItem.Size = new Size(180, 22);
+            printSetupToolStripMenuItem.Text = "P&rint Setup...";
             // 
             // toolStripSeparator2
             // 
@@ -255,7 +271,7 @@ namespace WfcApp1
             // 
             // viewToolStripMenuItem
             // 
-            viewToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { toolBarsToolStripMenuItem });
+            viewToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { toolBarsToolStripMenuItem, statusBarToolStripMenuItem });
             viewToolStripMenuItem.Name = "viewToolStripMenuItem";
             viewToolStripMenuItem.Size = new Size(44, 20);
             viewToolStripMenuItem.Text = "&View";
@@ -266,16 +282,30 @@ namespace WfcApp1
             toolBarsToolStripMenuItem.Name = "toolBarsToolStripMenuItem";
             toolBarsToolStripMenuItem.Size = new Size(180, 22);
             toolBarsToolStripMenuItem.Text = "&Toolbars";
+            // 
+            // statusBarToolStripMenuItem
+            // 
+            commandProvider1.SetCommandId(statusBarToolStripMenuItem, WFCCommand.ViewStatusBar);
+            statusBarToolStripMenuItem.Name = "statusBarToolStripMenuItem";
+            statusBarToolStripMenuItem.Size = new Size(180, 22);
+            statusBarToolStripMenuItem.Text = "&Status Bar";
 #if (IsTabbed || IsMdi)
             // 
 #endif
 #if (IsMdi)
             // windowToolStripMenuItem
             // 
-            windowToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { cascadeToolStripMenuItem, tileHorizontallyToolStripMenuItem, tileVerticallyToolStripMenuItem, arrangeIconsToolStripMenuItem });
+            windowToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { newWindowToolStripMenuItem, cascadeToolStripMenuItem, tileHorizontallyToolStripMenuItem, tileVerticallyToolStripMenuItem, arrangeIconsToolStripMenuItem });
             windowToolStripMenuItem.Name = "windowToolStripMenuItem";
             windowToolStripMenuItem.Size = new Size(44, 20);
             windowToolStripMenuItem.Text = "&Window";
+            // 
+            // newWindowToolStripMenuItem
+            // 
+            commandProvider1.SetCommandId(newWindowToolStripMenuItem, WFCCommand.WindowNew);
+            newWindowToolStripMenuItem.Name = "newWindowToolStripMenuItem";
+            newWindowToolStripMenuItem.Size = new Size(180, 22);
+            newWindowToolStripMenuItem.Text = "&New Window";
             // 
             // cascadeToolStripMenuItem
             // 
@@ -427,6 +457,43 @@ namespace WfcApp1
             pasteToolStripButton.Size = new Size(23, 22);
             pasteToolStripButton.Text = "Paste";
             // 
+            // statusBar1
+            // 
+            statusBar1.Items.AddRange(new ToolStripItem[] { messagePane, capsPane, numPane, scrollPane });
+            statusBar1.Location = new Point(0, 428);
+            statusBar1.Name = "statusBar1";
+            statusBar1.Size = new Size(800, 22);
+            statusBar1.TabIndex = 4;
+            // 
+            // messagePane
+            // 
+            messagePane.Name = "messagePane";
+            messagePane.Size = new Size(690, 17);
+            messagePane.Spring = true;
+            messagePane.Text = "Ready";
+            messagePane.TextAlign = ContentAlignment.MiddleLeft;
+            // 
+            // capsPane
+            // 
+            commandProvider1.SetCommandId(capsPane, WFCCommand.IndicatorCaps);
+            capsPane.Name = "capsPane";
+            capsPane.Size = new Size(34, 17);
+            capsPane.Text = "CAP";
+            // 
+            // numPane
+            // 
+            commandProvider1.SetCommandId(numPane, WFCCommand.IndicatorNum);
+            numPane.Name = "numPane";
+            numPane.Size = new Size(34, 17);
+            numPane.Text = "NUM";
+            // 
+            // scrollPane
+            // 
+            commandProvider1.SetCommandId(scrollPane, WFCCommand.IndicatorScroll);
+            scrollPane.Name = "scrollPane";
+            scrollPane.Size = new Size(34, 17);
+            scrollPane.Text = "SCRL";
+            // 
             // MainFrame
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
@@ -434,6 +501,7 @@ namespace WfcApp1
             ClientSize = new Size(800, 450);
             Controls.Add(editToolBar);
             Controls.Add(standardToolBar);
+            Controls.Add(statusBar1);
             Controls.Add(menuStrip1);
 #if (IsMdi)
             DocumentMode = WFCDocumentMode.Mdi;
@@ -452,6 +520,8 @@ namespace WfcApp1
             standardToolBar.PerformLayout();
             editToolBar.ResumeLayout(false);
             editToolBar.PerformLayout();
+            statusBar1.ResumeLayout(false);
+            statusBar1.PerformLayout();
             ResumeLayout(false);
             PerformLayout();
         }
@@ -471,6 +541,7 @@ namespace WfcApp1
         private ToolStripSeparator toolStripSeparator1;
         private ToolStripMenuItem printToolStripMenuItem;
         private ToolStripMenuItem printPreviewToolStripMenuItem;
+        private ToolStripMenuItem printSetupToolStripMenuItem;
         private ToolStripSeparator toolStripSeparator2;
         private ToolStripMenuItem exitToolStripMenuItem;
         private ToolStripMenuItem editToolStripMenuItem;
@@ -483,8 +554,10 @@ namespace WfcApp1
         private ToolStripMenuItem insertDateToolStripMenuItem;
         private ToolStripMenuItem viewToolStripMenuItem;
         private ToolStripMenuItem toolBarsToolStripMenuItem;
+        private ToolStripMenuItem statusBarToolStripMenuItem;
 #if (IsMdi)
         private ToolStripMenuItem windowToolStripMenuItem;
+        private ToolStripMenuItem newWindowToolStripMenuItem;
         private ToolStripMenuItem cascadeToolStripMenuItem;
         private ToolStripMenuItem tileHorizontallyToolStripMenuItem;
         private ToolStripMenuItem tileVerticallyToolStripMenuItem;
@@ -505,5 +578,10 @@ namespace WfcApp1
         private ToolStripButton cutToolStripButton;
         private ToolStripButton copyToolStripButton;
         private ToolStripButton pasteToolStripButton;
+        private WFCStatusBar statusBar1;
+        private WFCStatusBarPane messagePane;
+        private WFCStatusBarPane capsPane;
+        private WFCStatusBarPane numPane;
+        private WFCStatusBarPane scrollPane;
     }
 }

@@ -71,15 +71,16 @@ namespace is `DrSounds.WFC`.
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="DrSounds.WFC" Version="0.2.9" />
+    <PackageReference Include="DrSounds.WFC" Version="0.2.10" />
   </ItemGroup>
 </Project>
 ```
 
 Check for a newer version, or use a project reference to `WFC/WFC.csproj`.
 Command routing with `CommandMap`, `DocumentMode`, `WFCFormView`, `WFCScrollView`,
-`WFCDialog`, and designer support, which this guide uses, need version 0.2.9 or
-later. To
+`WFCDialog`, and designer support need version 0.2.9 or later. Version 0.2.10 adds
+the command line, file types, `WFCStatusBar`, `MenuFactory`, `AddAccelerator`,
+`NewWindow`, and Print Setup. To
 compile on Linux or macOS, pass `-p:EnableWindowsTargeting=true`; the
 application itself only runs on Windows.
 
@@ -110,6 +111,10 @@ Each step builds, and can be checked before the next one:
 | `IDR_...` document string | `Title`, `Description`, `FileExtension`, and `Icon` of the template |
 | `CMDIFrameWnd`, `CFrameWnd` | A class derived from `WFCFrame`, returned from `WFCApp.CreateFrame` |
 | SDI application, with `CSingleDocTemplate` and `CFrameWnd` | `DocumentMode = WFCDocumentMode.Sdi` |
+| `CWinApp::m_pMainWnd` | `WFCApp.MainFrame`, which is null in `InitInstance` |
+| `IDR_...` menu of a document template | `MenuFactory` of the template; the menu of the frame is `IDR_MAINFRAME`. See [Menus of document templates](#menus-of-document-templates) |
+| `CDocTemplate::SetDefaultTitle` | The same method. New documents are numbered, except in SDI mode |
+| `CMDIFrameWnd::OnWindowNew` | `WFCCommand.WindowNew`, `WFCFrame.NewWindow`. Each window has a view of its own in `Document.Views` |
 | `CMDIChildWnd` | Created by `WFCFrame` when `UseMdi` is `true`; it cannot be subclassed |
 | `CDocument` | `WFCDocument` |
 | `CDocument::OnNewDocument` | The constructor, or the template's `DocumentFactory` |
@@ -123,11 +128,15 @@ Each step builds, and can be checked before the next one:
 | `CView::OnDraw(CDC*)` | `WFCScrollView.OnDraw(Graphics)`, or a `Draw(Graphics)` method called from `OnPaint`. Call it from `PrintPage` too |
 | `CWnd::GetParentFrame` | `WFCView.GetParentFrame` |
 | `OnPreparePrinting`, `OnPrint` | `CanPrint`, `CreatePrintDocument` |
+| `CWinApp::OnFilePrintSetup`, `m_hDevMode` | `WFCCommand.FilePrintSetup`, `WFCApp.PageSettings` |
 | `CWinApp::OpenDocumentFile` | `WFCFrame.OpenDocument(path)`, which also activates a file that is already open |
 | `CDocTemplate::OpenDocumentFile(NULL)`, `OnFileNew` | `WFCFrame.NewDocument(template)` |
 | `CDocument::OnCloseDocument`, `SaveModified` | `WFCFrame.CloseDocument(document)` |
 | `CFrameWnd::GetActiveView`, `GetActiveDocument` | The same methods of `WFCFrame` |
-| `CCommandLineInfo`, `ProcessShellCommand`, `CRecentFileList`, `OnDropFiles` | Call `OpenDocument` or `NewDocument`; see [Files at startup](#files-at-startup) |
+| `CCommandLineInfo`, `ParseCommandLine`, `ProcessShellCommand` | `WFCCommandLineInfo` and the same methods of `WFCApp`; see [Files at startup](#files-at-startup) |
+| `EnableShellOpen`, `RegisterShellFileTypes(TRUE)` | The same methods of `WFCApp`, for the current user and without DDE. `FileTypeId` of the template is `regFileTypeId` |
+| `m_pMainWnd->DragAcceptFiles()` | `DragAcceptFiles()` in the constructor of the frame |
+| `CRecentFileList` | Not in WFC. Call `OpenDocument` for the chosen file |
 | `GetDocument()` | `(MyDocument)Document` |
 | `CScrollView` | `WFCScrollView`, with `SetScrollSizes` in pixels, `GetScrollPosition`, `ScrollToPosition`, and `OnDraw` in content coordinates. Use `ClientToContent` for mouse positions |
 | `CFormView` | `WFCFormView`, designed in the Windows Forms designer. `WFCFormView<TForm>` shows a `Form` |
@@ -153,9 +162,12 @@ Each step builds, and can be checked before the next one:
 | `m_bAutoMenuEnable = FALSE` | Not in WFC; a menu item added without `BindCommand` is not updated |
 | `ID_EDIT_*` handlers in the view | `Undo`, `Redo`, `Cut`, `Copy`, `Paste`, and their `Can...` properties, or `CommandMap` |
 | `MENU` resource | A `MenuStrip` in the designer of the frame, with the `CommandId` of a `WFCCommandProvider` and `UseStandardBars` off; or `AddMenuCommand` and `BindCommand` in code |
-| `ACCELERATORS` resource | The shortcut of `AddMenuCommand`, or `ProcessCmdKey` and `ExecuteCommand` for keys it rejects |
+| `ACCELERATORS` resource | The shortcut of `AddMenuCommand` for the key that the menu shows, and `AddAccelerator` for all others |
 | `TOOLBAR` resource | A `WFCToolBarCtrl` in the designer, or `WFCToolBar.LoadToolBar` with the bitmap strip |
-| `ID_INDICATOR_...`, `CStatusBar` panes | A `ToolStripStatusLabel` with `BindCommand` and an update handler that calls `SetText` |
+| `CStatusBar`, `SetIndicators`, `ID_INDICATOR_CAPS`, ... | `WFCStatusBar` with `SetIndicators(null, WFCCommand.IndicatorCaps, ...)`, added to `Controls` of the frame. Null is `ID_SEPARATOR` |
+| `ID_...` in a `STRINGTABLE`, `GetMessageString` | `SetMessageString(id, "Description\nTooltip")` of the frame, or override `GetMessageString`. `AFX_IDS_IDLEMESSAGE` is `IdleMessage` |
+| `SetMessageText` | The same method of `WFCFrame` |
+| `ID_VIEW_STATUS_BAR` | `WFCCommand.ViewStatusBar` |
 
 As in MFC, an item is disabled while nothing on the route handles its command,
 an update handler that only calls `SetCheck` leaves the item enabled, and a
@@ -542,26 +554,65 @@ internal static class Program
 
 ### Files at startup
 
-MFC opens the file on the command line, or an empty document. WFC only creates an
-empty document in SDI mode, so do this in the frame. Recent files and dropped files call
-`OpenDocument` in the same way.
+The end of `InitInstance` is almost the same as in MFC. It opens or prints the file on
+the command line, or creates a document:
 
 ```csharp
 using DrSounds.WFC;
 
-public class ScribbleStartupFrame(bool useMdi) : ScribbleFrame(useMdi)
+public class ScribbleShellApp : ScribbleApp
 {
-    protected override void OnShown(EventArgs e)
+    public override bool InitInstance()
     {
-        base.OnShown(e);
-        string[] files = Environment.GetCommandLineArgs()[1..];
-        foreach (string file in files)
-            OpenDocument(file);
-        if (files.Length == 0)
-            NewDocument(App.DocTemplates[0]);
+        if (!base.InitInstance())
+            return false;
+
+        EnableShellOpen();
+        RegisterShellFileTypes(true);
+
+        WFCCommandLineInfo commandLine = new();
+        ParseCommandLine(commandLine);
+        return ProcessShellCommand(commandLine);
     }
 }
 ```
+
+- The frame does not exist yet in `InitInstance`. `ProcessShellCommand` remembers the
+  command until the frame is shown, so do not port `ShowWindow` and `UpdateWindow`.
+- If a file cannot be opened, the application shows the error and keeps running, while
+  an MFC application exits.
+- Only call `RegisterShellFileTypes` if the MFC application did. Otherwise leave it to
+  the installer.
+- Call `DragAcceptFiles()` in the constructor of the frame, not here.
+
+### Menus of document templates
+
+An MDI application in MFC has the menu `IDR_MAINFRAME` while no document is open, and one
+`IDR_...TYPE` menu for each template. Build the first in the frame, and return the
+others from `MenuFactory`:
+
+```csharp
+using DrSounds.WFC;
+
+public static class ScribbleMenus
+{
+    // MenuFactory = ScribbleMenus.CreateDocumentMenu
+    public static MenuStrip CreateDocumentMenu(WFCFrame frame)
+    {
+        ToolStripMenuItem file = new("&File");
+        frame.AddMenuCommand(file, WFCCommand.FileNew, "&New", Keys.Control | Keys.N);
+        frame.AddMenuCommand(file, WFCCommand.FileSave, "&Save", Keys.Control | Keys.S);
+        ToolStripMenuItem window = new("&Window");
+        frame.AddMenuCommand(window, WFCCommand.WindowNew, "&New Window");
+        MenuStrip menu = new() { MdiWindowListItem = window };
+        menu.Items.AddRange([file, window]);
+        return menu;
+    }
+}
+```
+
+The shortcuts of a menu only work while it is shown. Those of the frame's own menu, and
+keys from `AddAccelerator`, always work.
 
 ## Files of the old application
 
@@ -827,26 +878,24 @@ The same template works for text, XML, and other formats that do not use
 
 ## Where WFC does less than MFC
 
-This describes version 0.2.9, which adds `CommandMap`. `NewDocument`,
-`OpenDocument`, `CloseDocument`, and the question about unsaved changes with
-tabs are not in version 0.2.0. Check the source before you work around something,
+This describes version 0.2.10. Check the source before you work around something,
 because it may have been added since. If the application needs a feature that is
 missing here, tell the user, and suggest adding it to WFC instead of copying
 large parts of `WFCFrame`.
 
 | Missing or different | What to do |
 | --- | --- |
-| **File > New** always shows the template dialog, also for one template, except in SDI mode | Report it if it matters |
-| A document gets one view. There is no **Window > New Window** | Use one `WFCView` with a `SplitContainer` for splitters |
-| The title of a new document is the title of the template, without a number | Set `Title` in the view's `OnLoad` if needed |
-| `Icon` of a template is not shown in windows | Set `Icon` of the frame in its constructor |
+| A window has one view, and only MDI documents can have several windows | Use one `WFCView` with a `SplitContainer` for splitters |
+| `Icon` of a template is shown in MDI windows, but not in tabs or in the frame | Set `Icon` of the frame in its constructor |
+| Accelerators belong to the frame, not to a document template | Handle the command in the view or document, so that the key does nothing elsewhere |
+| `/dde`, `/p`, and `/pt` are supported, but not `/Automation`, `/Embedding`, or `/unregister` | Derive from `WFCCommandLineInfo` and override `ParseParam` |
+| No recent files in the **File** menu | Report it if it matters |
 | **Help > About** does nothing | Handle `WFCCommand.AppAbout` in the application, as `ID_APP_ABOUT` in MFC |
 | `SetRadio` shows a check mark in menus, not a bullet | Report it if it matters |
 | The route has no document template and no child frame. In a view with several panes, WFC does not know which one is active | Override `OnCmdMsg` |
-| Command descriptions (`ID_...` strings) are not shown in a status bar | Set `ToolTipText` |
 | Ctrl+Z, Y, X, C, V, and P go to the active view first, even if a text box in it or in a toolbar has the focus | Use `WFCFormView`, which passes them to its focused text box, or implement `Can...` and the edit methods |
 | `WFCScrollView` has no mapping modes, and scrolls in pixels | Use `Graphics.PageUnit` and transforms in `OnDraw` |
-| No status bar, dockable panes, or ribbon | Add a `StatusStrip`. `DockControlBar` accepts any control, but gives it a fixed height |
+| No dockable panes or ribbon | `DockControlBar` accepts any control, but gives it a fixed height |
 | `ProfileDirectory` stores toolbars only | Use the registry or your own file for settings |
 | No OLE documents, OLE containers, ODBC, or DAO classes | Ask the user what should replace them |
 

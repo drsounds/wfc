@@ -864,7 +864,12 @@ namespace DrSounds.WFC
 
         private WFCDockState Capture()
         {
-            WFCDockState state = new() { Locked = Locked, ShowToolTips = ShowToolTips };
+            WFCDockState state = new()
+            {
+                Locked = Locked,
+                ShowToolTips = ShowToolTips,
+                StatusBar = (frame as WFCFrame)?.StatusBar?.VisibleRequested
+            };
             state.Bars.AddRange(Sides
                 .SelectMany(side => reBars[side].Bands)
                 .Select(band => entries.Find(entry => entry.Band == band))
@@ -935,6 +940,8 @@ namespace DrSounds.WFC
                 }
                 Locked = state.Locked;
                 ShowToolTips = state.ShowToolTips;
+                if (state.StatusBar is { } visible && frame is WFCFrame { StatusBar: { } statusBar })
+                    statusBar.Visible = visible;
             }
             finally
             {

@@ -12,6 +12,9 @@ namespace WfcApp1
         {
             InitializeComponent();
             CommandMap.OnCommand(WFCCommand.AppAbout, ShowAbout);
+            // The status bar shows this description. It can also be set with the Prompt property in the designer.
+            SetMessageString(AppCommand.InsertDate, "Insert the current date\nInsert Date");
+            DragAcceptFiles();
         }
 
         private void ShowAbout()

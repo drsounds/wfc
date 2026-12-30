@@ -11,6 +11,7 @@ namespace DrSounds.WFC
         private readonly Dictionary<ToolStripItem, CommandBinding> boundItems = new();
         private readonly HashSet<ToolStripItem> hookedItems = new();
         private readonly HashSet<ToolStripDropDown> trackedMenus = new();
+        private readonly Dictionary<Keys, int> accelerators = new();
 
         /// <summary>
         /// Gets the commands that this frame handles, like the message map of an MFC class. Fill it in the constructor.
@@ -61,6 +62,28 @@ namespace DrSounds.WFC
             return item;
         }
 
+        /// <summary>
+        /// Connects a key to a command, like an entry of an MFC <c>ACCELERATORS</c> table. The command does not need a menu
+        /// item, and can have several keys.
+        /// </summary>
+        /// <param name="keys">
+        /// The key with its modifiers, such as <c>Keys.Control | Keys.D1</c>. Any key is allowed, also without a modifier. It
+        /// replaces an earlier accelerator, and takes precedence over a menu item with the same shortcut.
+        /// </param>
+        /// <param name="command">The command. As for a menu item, the key does nothing while it is disabled.</param>
+        public void AddAccelerator(Keys keys, Enum command)
+        {
+            ArgumentOutOfRangeException.ThrowIfEqual((int)(keys & Keys.KeyCode), 0, nameof(keys));
+            int commandId = WFCCommandId.From(command);
+            ArgumentOutOfRangeException.ThrowIfZero(commandId, nameof(command));
+            accelerators[keys] = commandId;
+        }
+
+        /// <summary>Removes a key that was added with <see cref="AddAccelerator"/>.</summary>
+        /// <param name="keys">The key with its modifiers.</param>
+        /// <returns>Whether the key was an accelerator.</returns>
+        public bool RemoveAccelerator(Keys keys) => accelerators.Remove(keys);
+
         /// <summary>Executes a command as if the user had chosen it, like sending <c>WM_COMMAND</c> to an MFC frame.</summary>
         /// <param name="command">The command.</param>
         /// <returns>Whether something handled the command. A command that is disabled is not executed.</returns>
@@ -103,6 +126,8 @@ namespace DrSounds.WFC
             OnCmdMsg(new WFCCommandMessage(WFCCommandMessageKind.UpdateCommandUI, e.CommandId, e.Item, e.CmdUI));
             if (!e.CmdUI.EnableChanged && !HasRoutedHandler(e.CommandId) && IsStandardCommandEnabled(e.CommandId) is { } enabled)
                 e.Enable(enabled);
+            if (e.CommandId == WFCCommandId.ViewStatusBar && !HasRoutedHandler(e.CommandId))
+                e.CmdUI.SetCheck(StatusBar?.VisibleRequested == true);
         }
 
         /// <inheritdoc/>
@@ -134,12 +159,18 @@ namespace DrSounds.WFC
                 case WFCCommandId.FileSaveAs: FileSaveAs(); break;
                 case WFCCommandId.FilePrint: PrintActiveView(false); break;
                 case WFCCommandId.FilePrintPreview: PrintActiveView(true); break;
+                case WFCCommandId.FilePrintSetup: PrintSetup(); break;
                 case WFCCommandId.EditUndo: ExecuteEdit(view => view.CanUndo, view => view.Undo()); break;
                 case WFCCommandId.EditRedo: ExecuteEdit(view => view.CanRedo, view => view.Redo()); break;
                 case WFCCommandId.EditCut: ExecuteEdit(view => view.CanCut, view => view.Cut()); break;
                 case WFCCommandId.EditCopy: ExecuteEdit(view => view.CanCopy, view => view.Copy()); break;
                 case WFCCommandId.EditPaste: ExecuteEdit(view => view.CanPaste, view => view.Paste()); break;
                 case WFCCommandId.ViewToolBars: break;
+                case WFCCommandId.ViewStatusBar:
+                    if (StatusBar is { } statusBar)
+                        statusBar.Visible = !statusBar.VisibleRequested;
+                    break;
+                case WFCCommandId.WindowNew: NewWindow(); break;
                 case WFCCommandId.WindowCascade: LayoutMdi(MdiLayout.Cascade); break;
                 case WFCCommandId.WindowTileHorizontal: LayoutMdi(MdiLayout.TileHorizontal); break;
                 case WFCCommandId.WindowTileVertical: LayoutMdi(MdiLayout.TileVertical); break;
@@ -153,7 +184,14 @@ namespace DrSounds.WFC
         /// <summary>Gets whether a standard command is enabled, or null if the frame does not implement the command.</summary>
         private bool? IsStandardCommandEnabled(int commandId) => commandId switch
         {
-            WFCCommandId.FileNew or WFCCommandId.FileOpen or WFCCommandId.AppExit or WFCCommandId.ViewToolBars => true,
+            WFCCommandId.FileNew or WFCCommandId.FileOpen or WFCCommandId.FilePrintSetup or WFCCommandId.AppExit
+                or WFCCommandId.ViewToolBars => true,
+            WFCCommandId.ViewStatusBar => StatusBar is not null,
+            WFCCommandId.IndicatorCaps => IsKeyLocked(Keys.CapsLock),
+            WFCCommandId.IndicatorNum => IsKeyLocked(Keys.NumLock),
+            WFCCommandId.IndicatorScroll => IsKeyLocked(Keys.Scroll),
+            WFCCommandId.IndicatorOverwrite => IsKeyLocked(Keys.Insert),
+            WFCCommandId.WindowNew => documentMode == WFCDocumentMode.Mdi && ActiveDocument is not null,
             WFCCommandId.WindowCascade or WFCCommandId.WindowTileHorizontal or WFCCommandId.WindowTileVertical
                 or WFCCommandId.WindowArrangeIcons => documentMode == WFCDocumentMode.Mdi,
             WFCCommandId.FileClose or WFCCommandId.FileSave or WFCCommandId.FileSaveAs => ActiveDocument is not null,
@@ -172,6 +210,8 @@ namespace DrSounds.WFC
         /// </summary>
         private void FinishUpdate(WFCToolBarUpdateEventArgs e, bool disableIfNoHandler)
         {
+            if (e.Item.Owner is WFCToolBarCtrl toolBarCtrl)
+                toolBarCtrl.SetCommandToolTip(e.Item, GetToolTipString(e.CommandId));
             if (e.CmdUI.EnableChanged)
                 return;
             if (HasRoutedHandler(e.CommandId))
@@ -238,17 +278,36 @@ namespace DrSounds.WFC
 
         private void Application_Idle(object? sender, EventArgs e)
         {
-            if (Visible && !DesignMode)
-                UpdateBoundItems(item => item.Owner is not (null or ToolStripDropDown));
+            if (!Visible || DesignMode)
+                return;
+            UpdateBoundItems(item => item.Owner is not (null or ToolStripDropDown));
+            UpdateMessage();
         }
 
         /// <summary>Executes the command of a shortcut. As in MFC, the shortcut of a disabled command does nothing.</summary>
         private bool ExecuteShortcut(Keys keys)
         {
-            // An item of the application takes precedence over an earlier one of the frame.
+            bool isAccelerator = accelerators.TryGetValue(keys, out int acceleratorId);
+            if (isAccelerator)
+            {
+                using ToolStripMenuItem accelerator = new();
+                WFCToolBarUpdateEventArgs e = new(null, acceleratorId, accelerator);
+                OnUpdateCommandUI(e);
+                FinishUpdate(e, true);
+                if (accelerator.Enabled)
+                {
+                    OnCommand(new WFCToolBarCommandEventArgs(acceleratorId, accelerator));
+                    return true;
+                }
+            }
+
+            // An item of the application takes precedence over an earlier one of the frame, and the menu of the active
+            // document over the menu of the frame.
             ToolStripMenuItem[] items = boundItems.Keys.OfType<ToolStripMenuItem>()
-                .Where(item => item.Owner is not null && item.ShortcutKeys != Keys.None && item.ShortcutKeys == keys)
+                .Where(item => item.Owner is not null && item.ShortcutKeys != Keys.None && item.ShortcutKeys == keys
+                    && !IsInHiddenTemplateMenu(item))
                 .Reverse()
+                .OrderBy(item => shownTemplateMenu is not null && GetRoot(item) == shownTemplateMenu ? 0 : 1)
                 .ToArray();
             if (items.Length == 0 && keys == (Keys.Control | Keys.Y))
             {
@@ -266,7 +325,7 @@ namespace DrSounds.WFC
                 }
             }
             // A form can contain controls with shortcuts of their own, such as Ctrl+C in a grid.
-            return items.Length > 0 && ActiveView is not WFCFormView;
+            return (isAccelerator || items.Length > 0) && ActiveView is not WFCFormView;
         }
 
         private void BindStandardCommands()

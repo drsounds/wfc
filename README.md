@@ -69,13 +69,15 @@ Microsoft, Windows, and MFC are trademarks of Microsoft.
 - ✅ 🧰 Customizable rebars and toolbars that dock, float, and remember their layout (`CReBar`, `CToolBar`)
 - ✅ 🎛️ Command routing with enums, for menus, toolbars, and shortcuts (`ON_COMMAND`, `ON_UPDATE_COMMAND_UI`)
 - ✅ 💾 Binary serialization for loading and saving documents (`CArchive`)
-- ✅ 🖨️ Print and Print Preview
+- ✅ 🖨️ Print, Print Preview, and Print Setup
+- ✅ 👀 Several windows for one document, with **Window > New Window**
+- ✅ 📊 Status bar with command descriptions and indicators (`CStatusBar`)
+- ✅ 🗂️ A menu for each document type, and accelerators without menu items
+- ✅ 📂 Files from the command line, drag and drop, and Windows Explorer (`CCommandLineInfo`, `RegisterShellFileTypes`)
 - ✅ 🤖 [Porting guide](https://github.com/drsounds/wfc/blob/HEAD/docs/mfc-porting-guide.md) for developers and coding agents
 
 **Next**
 
-- 🔜 👀 Several views of one document, with **Window > New Window**
-- 🔜 📊 Status bar with command descriptions and indicators (`CStatusBar`)
 - 🔜 🕘 Recent files in the **File** menu (`CRecentFileList`)
 
 **Later**
@@ -100,8 +102,8 @@ dotnet build WFC.slnx
 dotnet run --project WFC.Example/WFC.Example.csproj
 ```
 
-In the application, select **File > New**, choose the example document, and
-type some text. Use **File > Save** to save it and **File > Open** to load it
+The application asks for a document type when it starts. Choose the example
+document, and type some text. Use **File > Save** to save it and **File > Open** to load it
 again. The example uses MDI child windows: create multiple documents and use
 the **Window** menu to switch between or arrange them. An asterisk in a window
 title indicates unsaved changes. The **Contact** document type shows a form view.
@@ -212,7 +214,9 @@ To support Print and Print Preview, override `CanPrint` and
 configured with the view's `PrintPage` handler; set `HasMorePages` when
 additional pages remain and reset pagination in `BeginPrint`. The frame disposes
 the returned document after printing or previewing it. Both commands use the
-same rendering implementation. See `ExampleView` for an implementation.
+same rendering implementation. **Print Setup** lets the user choose the printer, paper,
+and orientation, which the frame applies to later print jobs and keeps in
+`WFCApp.PageSettings`; the margins remain those of your document. See `ExampleView` for an implementation.
 
 ### 3. Register the template and start the application
 
@@ -265,18 +269,50 @@ returning to change this, or set it on a frame that you
 
 With `Sdi`, **File > New** and **File > Open** replace the document after asking to
 save changes. If the application has one document type, the frame starts with a
-new document, and **File > New** does not ask for a type.
+new document. In all modes, **File > New** only asks for a type if there are several.
+
+With tabs and MDI, new documents are numbered, such as *Text document1*. Override
+`SetDefaultTitle` of the template to change this.
 
 With MDI, the Window menu lists
-open children and provides cascade, tile, and arrange-icons commands. Closing
+open children and provides cascade, tile, and arrange-icons commands. **New Window**
+opens another view of the active document, and only closing the last one asks to save.
+Child windows have the `Icon` of the template. Closing
 a document or the frame prompts to save modified documents; cancelling keeps
 the affected windows open. File, edit, and print commands act on the active
 document. The same template types work in both modes.
 
-To work with documents from code, such as files on the command line, call
+To work with documents from code, call
 `NewDocument`, `OpenDocument`, and `CloseDocument` of the frame once it is
 shown. `OpenDocument` chooses the template by the file extension, and activates
 a file that is already open.
+
+### Open files from Windows
+
+End `InitInstance` with this code to open the file on the command line, or a new
+document if there is none:
+
+```csharp
+EnableShellOpen();
+RegisterShellFileTypes(true);
+
+WFCCommandLineInfo commandLine = new();
+ParseCommandLine(commandLine);
+return ProcessShellCommand(commandLine);
+```
+
+- `RegisterShellFileTypes` makes Windows Explorer open the files of all templates with
+  the application, for the current user. It uses the `FileExtension`, `Title`, and
+  `Icon` of the template. With `true`, Explorer can also print them. An extension that
+  belongs to another application stays with it, and `UnregisterShellFileTypes` undoes
+  the registration.
+- `EnableShellOpen` makes Explorer open files in the application that is already
+  running. Call it before `RegisterShellFileTypes`.
+- `/p file` and `/pt file printer` print a file and exit. Derive from
+  `WFCCommandLineInfo` for arguments of your own.
+
+To open files that the user drops on the window, call `DragAcceptFiles()` in the
+constructor of the frame.
 
 ### Design the main window
 
@@ -396,8 +432,48 @@ keep in sync:
 
 Use `BindCommand` for menu items and status bar labels that you create yourself,
 `OnCommandRange` for a range of commands, and `ExecuteCommand` to execute a
-command from code. Override `OnCmdMsg` to change the route. The values of all
+command from code. `AddAccelerator` connects a key to a command without a menu item, or
+adds another key to it:
+
+```csharp
+AddAccelerator(Keys.Control | Keys.D1, TextCommand.WordWrap);
+AddAccelerator(Keys.Control | Keys.Insert, WFCCommand.EditCopy);
+```
+
+Override `OnCmdMsg` to change the route. The values of all
 enums must be unique in the application, and lower than 0xE000.
+
+### Status bar
+
+A `WFCStatusBar` shows the description of the menu item or toolbar button under the
+mouse. Place one on the frame in the designer, or add it in the constructor of the frame:
+
+```csharp
+WFCStatusBar statusBar = new();
+// Null is the pane for messages. The others are for Caps Lock and Num Lock.
+statusBar.SetIndicators(null, WFCCommand.IndicatorCaps, WFCCommand.IndicatorNum);
+Controls.Add(statusBar);
+SetMessageString(TextCommand.WordWrap, "Wrap long lines at the edge of the window\nWord Wrap");
+```
+
+The text after the line feed is the tooltip of toolbar buttons that have none of their
+own. In the designer, set the **Prompt** of a menu item instead. The commands of
+`WFCCommand` have descriptions already. A pane can have any command: its update handler
+sets the text with `SetText`, and the text is hidden while the command is disabled.
+`WFCCommand.ViewStatusBar` shows and hides the bar.
+
+### A menu for each document type
+
+Set `MenuFactory` of a template to show another menu while a document of that type is
+active. The frame shows its own menu while no document is open:
+
+```csharp
+MenuFactory = frame => ((MainFrame)frame).TextMenu
+```
+
+The function can return a second `MenuStrip` from the designer of the frame, whose
+`Visible` is `False`, or create one in code with `AddMenuCommand`. `MainMenuStrip` always
+is the menu of the frame. Set `MdiWindowListItem` of each menu that lists the MDI windows.
 
 ### 5. Add toolbars
 
