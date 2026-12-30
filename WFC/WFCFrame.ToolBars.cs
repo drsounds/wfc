@@ -139,7 +139,10 @@ namespace DrSounds.WFC
         {
             base.OnLoad(e);
             if (!DesignMode)
+            {
                 DockDesignedToolBars();
+                DockDesignedPanes();
+            }
             InitializeTemplateMenus();
             dockManager.Initialize(DesignMode ? null : BarStatePath);
         }
@@ -247,20 +250,24 @@ namespace DrSounds.WFC
                 arrangingBars = false;
             }
 
-            // Controls with a higher index are laid out first.
+            // Controls with a higher index are laid out first. Toolbars are outside the panes, and a pane that is open
+            // from the side is in front of everything.
             int Rank(Control control) => control switch
             {
+                WFCPaneFlyout => -1,
                 MdiClient => 0,
                 _ when control == documentArea.Tabs || control == documentArea.Single => 0,
-                WFCToolBarCtrl => 2,
+                WFCPaneSite site => site.IsVertical ? 3 : 2,
+                WFCAutoHideBar bar => bar.IsVertical ? 5 : 4,
+                WFCToolBarCtrl => 6,
                 WFCReBar reBar when dockManager.GetReBar(reBar.Dock) == reBar => reBar.Dock switch
                 {
-                    DockStyle.Top => 5,
-                    DockStyle.Bottom => 4,
-                    _ => 3
+                    DockStyle.Top => 9,
+                    DockStyle.Bottom => 8,
+                    _ => 7
                 },
-                StatusStrip => 6,
-                MenuStrip => 7,
+                StatusStrip => 10,
+                MenuStrip => 11,
                 _ => 1
             };
         }
@@ -273,6 +280,7 @@ namespace DrSounds.WFC
             // Controls with a higher index are laid out first: the menu, the top and bottom, the sides, the content.
             foreach (DockStyle side in new[] { DockStyle.Left, DockStyle.Right, DockStyle.Bottom, DockStyle.Top })
                 Controls.Add(dockManager.GetReBar(side));
+            InitializePanes();
 
             ContextMenuStrip menu = new(components);
             menu.Opening += (_, e) =>

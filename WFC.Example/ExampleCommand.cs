@@ -6,6 +6,8 @@ namespace DrSounds.WFC.Example
     {
         WordWrap = 1,
         ZoomNormal = 2,
-        ZoomLarge = 3
+        ZoomLarge = 3,
+        ViewOutput = 4,
+        ViewNotes = 5
     }
 }
