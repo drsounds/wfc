@@ -4,6 +4,8 @@ namespace DrSounds.WFC
     public abstract class WFCDocTemplate
     {
         private string fileExtension = ".wfc";
+        private string? fileTypeId;
+        private int untitledCount;
 
         /// <summary>Gets or sets the document type's icon.</summary>
         public required Icon Icon { get; set; }
@@ -26,8 +28,51 @@ namespace DrSounds.WFC
             }
         }
 
+        /// <summary>
+        /// Gets or sets the identifier of the file type in the Windows registry (<c>regFileTypeId</c> in the document string
+        /// of MFC). The default consists of the names of the application and of the document type.
+        /// </summary>
+        /// <remarks>Do not change this in a new version, because files stay registered with the old identifier.</remarks>
+        public string FileTypeId
+        {
+            get => fileTypeId ?? $"{ToIdentifier(Application.ProductName)}.{ToIdentifier(Title)}";
+            set
+            {
+                ArgumentException.ThrowIfNullOrWhiteSpace(value);
+                if (value.Contains('\\') || value.StartsWith('.'))
+                    throw new ArgumentException("The identifier cannot contain a backslash or start with a period.", nameof(value));
+                fileTypeId = value;
+            }
+        }
+
+        /// <summary>
+        /// Gets or sets a function that returns the menu that a frame shows while a document of this type is active, like the
+        /// menu resource of an MFC document template. The default is null, for the menu of the frame.
+        /// </summary>
+        /// <remarks>
+        /// The function is called once for each frame, before it is shown. It can create a menu with
+        /// <see cref="WFCFrame.AddMenuCommand"/>, or return one from the designer of the frame. Several templates can share a
+        /// menu. The frame disposes it.
+        /// </remarks>
+        public Func<WFCFrame, MenuStrip>? MenuFactory { get; set; }
+
         /// <summary>Gets whether the frame may display multiple documents for this template.</summary>
         public virtual bool SupportsMultipleDocuments => true;
+
+        /// <summary>
+        /// Gives a new document a title, like <c>CDocTemplate::SetDefaultTitle</c>. The base implementation numbers the
+        /// documents, unless the template only allows one.
+        /// </summary>
+        /// <param name="document">The new document.</param>
+        /// <remarks>
+        /// The frame does not call this in SDI mode, for files, or if <see cref="CreateDocument"/> has given the document
+        /// another title than that of the template.
+        /// </remarks>
+        public virtual void SetDefaultTitle(WFCDocument document)
+        {
+            ArgumentNullException.ThrowIfNull(document);
+            document.Title = SupportsMultipleDocuments ? $"{Title}{++untitledCount}" : Title;
+        }
 
         /// <summary>Creates a new document.</summary>
         /// <returns>The created document.</returns>
@@ -47,6 +92,9 @@ namespace DrSounds.WFC
 
         /// <summary>Gets the file-dialog filter for this document type.</summary>
         public string FileFilter => $"{Title.Replace('|', ',')} (*{FileExtension})|*{FileExtension}";
+
+        private static string ToIdentifier(string? name) =>
+            string.Concat((name ?? string.Empty).Where(char.IsLetterOrDigit)) is { Length: > 0 } identifier ? identifier : "WFC";
     }
 
     /// <summary>Creates and serializes a document/view pair using factories or parameterless constructors.</summary>

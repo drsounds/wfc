@@ -136,9 +136,9 @@ namespace DrSounds.WFC.Tests
             frame.Text = "Scribble";
             Assert.AreEqual("Scribble", frame.Text);
             WFCDocument document = frame.NewDocument(frame.App.DocTemplates[0])!;
-            Assert.AreEqual("First - Scribble", frame.Text);
+            Assert.AreEqual("First1 - Scribble", frame.Text);
             document.SetModified();
-            Assert.AreEqual("First* - Scribble", frame.Text);
+            Assert.AreEqual("First1* - Scribble", frame.Text);
             document.SetModified(false);
         }
 
@@ -147,6 +147,8 @@ namespace DrSounds.WFC.Tests
         {
             WFCExampleApp app = new() { SaveToolBars = false };
             app.InitInstance();
+            // The arguments of the test runner are not files.
+            app.ProcessShellCommand(new WFCCommandLineInfo { ShellCommand = WFCShellCommand.FileNothing });
             using ExampleFrame frame = new() { App = app };
             // The toolbars are docked by InitializeComponent, so the constructor can already use them.
             WFCReBar reBar = frame.GetReBar(DockStyle.Top);

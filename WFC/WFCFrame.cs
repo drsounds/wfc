@@ -21,6 +21,7 @@ namespace DrSounds.WFC
         private readonly Dictionary<WFCDocument, WFCDocTemplate> documentTemplates = new();
         private WFCDocumentMode documentMode;
         private bool useStandardBars = true;
+        private bool acceptFiles;
         private string title = "WFC";
 
         /// <summary>Gets or sets the application that supplies document templates.</summary>
@@ -112,6 +113,7 @@ namespace DrSounds.WFC
                 if (useStandardBars == value)
                     return;
                 useStandardBars = value;
+                ShowTemplateMenu(null);
                 if (value)
                 {
                     Controls.Add(standardMenu.Strip);
@@ -128,18 +130,29 @@ namespace DrSounds.WFC
                         UnbindCommand(item);
                     dockManager.Remove(StandardToolBar);
                 }
+                UpdateMenu();
                 ArrangeBars();
             }
         }
 
         /// <summary>Gets or sets the main menu, which is the menu of the frame unless you replace it.</summary>
+        /// <remarks>
+        /// While a document is active whose template has a <see cref="WFCDocTemplate.MenuFactory"/>, the frame shows that menu
+        /// instead. This property still refers to the menu of the frame.
+        /// </remarks>
         [DefaultValue((string?)null)]
         [TypeConverter(typeof(ReferenceConverter))]
         public new MenuStrip? MainMenuStrip
         {
             // The designer must not write code for a menu that belongs to the frame.
-            get => DesignMode && ReferenceEquals(base.MainMenuStrip, standardMenu.Strip) ? null : base.MainMenuStrip;
-            set => base.MainMenuStrip = value;
+            get => DesignMode && ReferenceEquals(FrameMenu, standardMenu.Strip) ? null : FrameMenu;
+            set
+            {
+                if (shownTemplateMenu is null)
+                    base.MainMenuStrip = value;
+                else
+                    hiddenFrameMenu = value;
+            }
         }
 
         /// <summary>Gets or sets whether documents open in MDI child windows. Use <see cref="DocumentMode"/> instead.</summary>
@@ -192,6 +205,7 @@ namespace DrSounds.WFC
             if (disposing)
             {
                 components.Dispose();
+                DisposeMenus();
                 // These may not be on the frame.
                 standardMenu.Strip.Dispose();
                 documentArea.Tabs.Dispose();
@@ -217,7 +231,7 @@ namespace DrSounds.WFC
 
             try
             {
-                using PrintDocument? document = view.CreatePrintDocument();
+                using PrintDocument? document = CreatePrintDocument(view);
                 if (document is null)
                     return;
                 if (preview)
@@ -228,9 +242,74 @@ namespace DrSounds.WFC
                 else
                 {
                     using PrintDialog dialog = new() { Document = document, UseEXDialog = true };
-                    if (dialog.ShowDialog(this) == DialogResult.OK)
-                        document.Print();
+                    if (dialog.ShowDialog(this) != DialogResult.OK)
+                        return;
+                    // As in MFC, the next print job starts with the same printer and paper, but not with the same pages.
+                    PageSettings settings = (PageSettings)document.DefaultPageSettings.Clone();
+                    settings.PrinterSettings = (PrinterSettings)document.PrinterSettings.Clone();
+                    settings.PrinterSettings.Copies = 1;
+                    settings.PrinterSettings.PrintRange = PrintRange.AllPages;
+                    settings.PrinterSettings.PrintToFile = false;
+                    App.PageSettings = settings;
+                    document.Print();
                 }
+            }
+            catch (Exception exception)
+            {
+                ShowError(exception);
+            }
+        }
+
+        /// <summary>Prints the active view without a dialog, like <c>ID_FILE_PRINT_DIRECT</c>.</summary>
+        /// <param name="printerName">The printer, or an empty string for the default one.</param>
+        internal bool PrintDirect(string printerName)
+        {
+            if (ActiveView is not { CanPrint: true } view)
+                return false;
+            try
+            {
+                using PrintDocument? document = CreatePrintDocument(view);
+                if (document is null)
+                    return false;
+                if (printerName.Length > 0)
+                    document.PrinterSettings.PrinterName = printerName;
+                if (!document.PrinterSettings.IsValid)
+                    throw new InvalidPrinterException(document.PrinterSettings);
+                document.Print();
+                return true;
+            }
+            catch (Exception exception)
+            {
+                ShowError(exception);
+                return false;
+            }
+        }
+
+        /// <summary>Creates a print document with the printer and paper from Print Setup.</summary>
+        private PrintDocument? CreatePrintDocument(WFCView view)
+        {
+            PrintDocument? document = view.CreatePrintDocument();
+            if (document is null || App.PageSettings is not { } setup)
+                return document;
+            // Print Setup has no margins, so those of the view apply.
+            Margins margins = document.DefaultPageSettings.Margins;
+            document.PrinterSettings = (PrinterSettings)setup.PrinterSettings.Clone();
+            PageSettings settings = (PageSettings)setup.Clone();
+            settings.PrinterSettings = document.PrinterSettings;
+            settings.Margins = margins;
+            document.DefaultPageSettings = settings;
+            return document;
+        }
+
+        private void PrintSetup()
+        {
+            try
+            {
+                PageSettings settings = (PageSettings)(App.PageSettings ?? new PageSettings()).Clone();
+                settings.PrinterSettings = (PrinterSettings)settings.PrinterSettings.Clone();
+                using WFCPrintSetupDialog dialog = new() { PageSettings = settings };
+                if (dialog.ShowDialog(this) == DialogResult.OK)
+                    App.PageSettings = dialog.PageSettings;
             }
             catch (Exception exception)
             {
@@ -240,8 +319,10 @@ namespace DrSounds.WFC
 
         private void FileNew()
         {
-            // As in MFC, there is nothing to choose with one document type. Other frames always show the dialog.
-            if (documentMode == WFCDocumentMode.Sdi && App.DocTemplates.Count == 1)
+            if (App.DocTemplates.Count == 0)
+                return;
+            // As in MFC, there is nothing to choose with one document type.
+            if (App.DocTemplates.Count == 1)
             {
                 NewDocument(App.DocTemplates[0]);
                 return;
@@ -285,6 +366,9 @@ namespace DrSounds.WFC
             try
             {
                 WFCDocument document = template.CreateDocument();
+                // As in MFC, a frame for one document does not number them.
+                if (documentMode != WFCDocumentMode.Sdi && document.Title == template.Title)
+                    template.SetDefaultTitle(document);
                 if (!ReplaceSingleDocument(template))
                     return null;
                 AddDocument(template, document);
@@ -355,6 +439,99 @@ namespace DrSounds.WFC
                 return false;
             RemoveDocument(document);
             return true;
+        }
+
+        /// <summary>
+        /// Opens another window for the active document, like <c>CMDIFrameWnd::OnWindowNew</c>. This is only possible with
+        /// <see cref="WFCDocumentMode.Mdi"/>. Errors are shown to the user.
+        /// </summary>
+        /// <returns>
+        /// The new view, which the template creates and adds to <see cref="WFCDocument.Views"/>, or null if no window was
+        /// opened.
+        /// </returns>
+        public WFCView? NewWindow()
+        {
+            if (documentMode != WFCDocumentMode.Mdi || ActiveDocument is not { } document)
+                return null;
+            try
+            {
+                WFCDocTemplate template = documentTemplates[document];
+                WFCView view = template.CreateView(document);
+                ShowView(template, document, view);
+                return view;
+            }
+            catch (Exception exception)
+            {
+                ShowError(exception);
+                return null;
+            }
+        }
+
+        /// <summary>Closes the window of a view, and its document if there is no other window.</summary>
+        internal void CloseWindow(WFCView view)
+        {
+            if (DocumentHosts.FirstOrDefault(host => host.Controls.Contains(view)) is not { Tag: WFCDocument document } host)
+                return;
+            if (host is Form child && GetDocumentHosts(document).Skip(1).Any())
+                child.Close();
+            else
+                CloseDocument(document);
+        }
+
+        /// <summary>
+        /// Lets the user open files by dropping them on the frame, like <c>CWnd::DragAcceptFiles</c>. Call this in the
+        /// constructor of the frame or in <see cref="WFCApp.CreateFrame"/>.
+        /// </summary>
+        /// <param name="accept">Whether to accept files.</param>
+        public void DragAcceptFiles(bool accept = true)
+        {
+            acceptFiles = accept;
+            AllowDrop = accept;
+        }
+
+        /// <inheritdoc/>
+        protected override void OnDragEnter(DragEventArgs drgevent)
+        {
+            base.OnDragEnter(drgevent);
+            AcceptDrag(drgevent);
+        }
+
+        /// <inheritdoc/>
+        protected override void OnDragOver(DragEventArgs drgevent)
+        {
+            base.OnDragOver(drgevent);
+            AcceptDrag(drgevent);
+        }
+
+        /// <inheritdoc/>
+        protected override void OnDragDrop(DragEventArgs drgevent)
+        {
+            base.OnDragDrop(drgevent);
+            if (!acceptFiles || drgevent.Data?.GetData(DataFormats.FileDrop) is not string[] files)
+                return;
+            // Windows Explorer waits until this method returns, and opening a file can show a message.
+            BeginInvoke(() =>
+            {
+                Activate();
+                foreach (string file in files)
+                    OpenDocument(file);
+            });
+        }
+
+        private void AcceptDrag(DragEventArgs e)
+        {
+            if (acceptFiles && e.Effect == DragDropEffects.None && e.AllowedEffect.HasFlag(DragDropEffects.Copy)
+                && e.Data?.GetDataPresent(DataFormats.FileDrop) == true)
+                e.Effect = DragDropEffects.Copy;
+        }
+
+        /// <summary>Opens a file for another instance of the application.</summary>
+        internal void OpenFromShell(string filePath)
+        {
+            if (WindowState == FormWindowState.Minimized)
+                WindowState = FormWindowState.Normal;
+            Activate();
+            OpenDocument(filePath);
         }
 
         private void CloseActiveDocument()
@@ -444,12 +621,13 @@ namespace DrSounds.WFC
             return true;
         }
 
-        private Control GetDocumentHost(WFCDocument document) =>
-            DocumentHosts.First(host => ReferenceEquals(host.Tag, document));
+        /// <summary>Gets the windows of a document. Only MDI documents can have more than one.</summary>
+        private IEnumerable<Control> GetDocumentHosts(WFCDocument document) =>
+            DocumentHosts.Where(host => ReferenceEquals(host.Tag, document));
 
         private void ActivateDocument(WFCDocument document)
         {
-            Control host = GetDocumentHost(document);
+            Control host = ActiveDocument == document ? ActiveDocumentHost! : GetDocumentHosts(document).First();
             if (host is Form child)
             {
                 if (child.WindowState == FormWindowState.Minimized)
@@ -464,20 +642,23 @@ namespace DrSounds.WFC
 
         private void RemoveDocument(WFCDocument document)
         {
-            Control host = GetDocumentHost(document);
+            Control[] hosts = GetDocumentHosts(document).ToArray();
             document.ModifiedChanged -= document_ModifiedChanged;
             documentTemplates.Remove(document);
-            if (host.Controls.OfType<WFCView>().FirstOrDefault() is { } view)
-                view.Document = null;
-            if (host is Form child)
+            foreach (Control host in hosts)
             {
-                child.FormClosing -= MdiChild_FormClosing;
-                child.Close();
-            }
-            else
-            {
-                host.Parent?.Controls.Remove(host);
-                host.Dispose();
+                if (host.Controls.OfType<WFCView>().FirstOrDefault() is { } view)
+                    view.Document = null;
+                if (host is Form child)
+                {
+                    child.FormClosing -= MdiChild_FormClosing;
+                    child.Close();
+                }
+                else
+                {
+                    host.Parent?.Controls.Remove(host);
+                    host.Dispose();
+                }
             }
             UpdateWindowTitle();
         }
@@ -485,15 +666,21 @@ namespace DrSounds.WFC
         private void AddDocument(WFCDocTemplate template, WFCDocument document)
         {
             WFCView view = template.CreateView(document);
+            documentTemplates.Add(document, template);
+            document.ModifiedChanged += document_ModifiedChanged;
+            ShowView(template, document, view);
+        }
+
+        /// <summary>Shows a view in a new window or tab.</summary>
+        private void ShowView(WFCDocTemplate template, WFCDocument document, WFCView view)
+        {
             view.PrepareForFrame();
             view.Dock = DockStyle.Fill;
             foreach (WFCCommandProvider provider in view.CommandProviders)
                 provider.Connect(this);
-            documentTemplates.Add(document, template);
-            document.ModifiedChanged += document_ModifiedChanged;
             if (IsMdiContainer)
             {
-                Form child = new() { Text = document.Title, Tag = document, MdiParent = this };
+                Form child = new() { Text = document.Title, Tag = document, Icon = template.Icon, MdiParent = this };
                 child.Controls.Add(view);
                 child.FormClosing += MdiChild_FormClosing;
                 child.FormClosed += MdiChild_FormClosed;
@@ -532,7 +719,13 @@ namespace DrSounds.WFC
 
         private void MdiChild_FormClosing(object? sender, FormClosingEventArgs e)
         {
-            if (sender is Form { Tag: WFCDocument document } && !ConfirmCloseDocument(document))
+            if (sender is not Form { Tag: WFCDocument document } child)
+                return;
+            Control[] hosts = GetDocumentHosts(document).ToArray();
+            // Ask about each document once: when its last window closes, or for one of its windows if all of them close.
+            bool closesAll = e.CloseReason is CloseReason.MdiFormClosing or CloseReason.FormOwnerClosing
+                or CloseReason.ApplicationExitCall or CloseReason.WindowsShutDown;
+            if ((closesAll ? hosts[0] == child : hosts.Length == 1) && !ConfirmCloseDocument(document))
                 e.Cancel = true;
         }
 
@@ -541,8 +734,12 @@ namespace DrSounds.WFC
             if (sender is not Form { Tag: WFCDocument document } child)
                 return;
 
-            document.ModifiedChanged -= document_ModifiedChanged;
-            documentTemplates.Remove(document);
+            child.Tag = null;
+            if (!GetDocumentHosts(document).Any())
+            {
+                document.ModifiedChanged -= document_ModifiedChanged;
+                documentTemplates.Remove(document);
+            }
             if (child.Controls.OfType<WFCView>().FirstOrDefault() is { } view)
                 view.Document = null;
             UpdateWindowTitle();
@@ -559,10 +756,19 @@ namespace DrSounds.WFC
 
         private void UpdateWindowTitle()
         {
-            foreach (Control host in DocumentHosts)
+            // An MDI frame changes its menu when it activates a window.
+            if (!IsMdiContainer)
+                UpdateMenu();
+            foreach (IGrouping<WFCDocument, Control> hosts in DocumentHosts.Where(host => host.Tag is WFCDocument)
+                .GroupBy(host => (WFCDocument)host.Tag!))
             {
-                if (host.Tag is WFCDocument document)
-                    host.Text = $"{document.Title}{(document.IsModified ? "*" : string.Empty)}";
+                bool several = hosts.Skip(1).Any();
+                int number = 0;
+                foreach (Control host in hosts)
+                {
+                    number++;
+                    host.Text = $"{hosts.Key.Title}{(several ? $":{number}" : "")}{(hosts.Key.IsModified ? "*" : "")}";
+                }
             }
             // Not Text, which sets the title of the application.
             base.Text = ActiveDocumentHost is { } active ? $"{active.Text} - {title}" : title;

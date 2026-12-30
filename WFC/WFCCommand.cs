@@ -22,6 +22,8 @@ namespace DrSounds.WFC
         FileSave = WFCCommandId.FileSave,
         /// <summary>Saves the active document under another name (<c>ID_FILE_SAVE_AS</c>).</summary>
         FileSaveAs = WFCCommandId.FileSaveAs,
+        /// <summary>Lets the user choose the printer, paper, and orientation (<c>ID_FILE_PRINT_SETUP</c>).</summary>
+        FilePrintSetup = WFCCommandId.FilePrintSetup,
         /// <summary>Prints the active view (<c>ID_FILE_PRINT</c>).</summary>
         FilePrint = WFCCommandId.FilePrint,
         /// <summary>Previews printing the active view (<c>ID_FILE_PRINT_PREVIEW</c>).</summary>
@@ -38,6 +40,10 @@ namespace DrSounds.WFC
         EditRedo = WFCCommandId.EditRedo,
         /// <summary>Lists the toolbars in the submenu of a menu item (<c>ID_VIEW_TOOLBAR</c>).</summary>
         ViewToolBars = WFCCommandId.ViewToolBars,
+        /// <summary>Shows or hides the status bar (<c>ID_VIEW_STATUS_BAR</c>).</summary>
+        ViewStatusBar = WFCCommandId.ViewStatusBar,
+        /// <summary>Opens another MDI window for the active document (<c>ID_WINDOW_NEW</c>).</summary>
+        WindowNew = WFCCommandId.WindowNew,
         /// <summary>Arranges the icons of minimized MDI windows (<c>ID_WINDOW_ARRANGE</c>).</summary>
         WindowArrangeIcons = WFCCommandId.WindowArrangeIcons,
         /// <summary>Cascades the MDI windows (<c>ID_WINDOW_CASCADE</c>).</summary>
@@ -46,6 +52,14 @@ namespace DrSounds.WFC
         WindowTileHorizontal = WFCCommandId.WindowTileHorizontal,
         /// <summary>Tiles the MDI windows side by side (<c>ID_WINDOW_TILE_VERT</c>).</summary>
         WindowTileVertical = WFCCommandId.WindowTileVertical,
+        /// <summary>The status bar pane for Caps Lock (<c>ID_INDICATOR_CAPS</c>).</summary>
+        IndicatorCaps = WFCCommandId.IndicatorCaps,
+        /// <summary>The status bar pane for Num Lock (<c>ID_INDICATOR_NUM</c>).</summary>
+        IndicatorNum = WFCCommandId.IndicatorNum,
+        /// <summary>The status bar pane for Scroll Lock (<c>ID_INDICATOR_SCRL</c>).</summary>
+        IndicatorScroll = WFCCommandId.IndicatorScroll,
+        /// <summary>The status bar pane for the Insert key (<c>ID_INDICATOR_OVR</c>).</summary>
+        IndicatorOverwrite = WFCCommandId.IndicatorOverwrite,
         /// <summary>
         /// Shows information about the application (<c>ID_APP_ABOUT</c>). The frame has a menu item for it, but the
         /// application must handle it.

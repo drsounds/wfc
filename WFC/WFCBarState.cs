@@ -9,6 +9,9 @@ namespace DrSounds.WFC
         public bool Locked { get; set; }
         public bool ShowToolTips { get; set; } = true;
 
+        /// <summary>Whether the status bar is visible, or null if the frame has none.</summary>
+        public bool? StatusBar { get; set; }
+
         /// <summary>The bars in the order of the bands of their rebars.</summary>
         public List<WFCBarState> Bars { get; set; } = new();
     }

@@ -25,6 +25,8 @@ namespace DrSounds.WFC
             public string? Key;
             public WFCToolBarButtonStyle Style;
             public string? ToolTipText;
+            /// <summary>The tooltip of the command, for a button without one of its own.</summary>
+            public string? CommandToolTipText;
         }
 
         private sealed class CommandButton : ToolStripButton
@@ -598,6 +600,15 @@ namespace DrSounds.WFC
             }
         }
 
+        internal void SetCommandToolTip(ToolStripItem item, string? text)
+        {
+            if (!buttons.TryGetValue(item, out ButtonData? data) || data.CommandToolTipText == text)
+                return;
+            data.CommandToolTipText = text;
+            if (string.IsNullOrEmpty(data.ToolTipText))
+                ApplyAppearance(item, data);
+        }
+
         private WFCToolBarButtonStyle StyleOf(ToolStripItem item) =>
             buttons.TryGetValue(item, out ButtonData? data) ? data.Style : DefaultStyle(item);
 
@@ -732,8 +743,9 @@ namespace DrSounds.WFC
                 ? hasText ? ToolStripItemDisplayStyle.ImageAndText : ToolStripItemDisplayStyle.Image
                 : ToolStripItemDisplayStyle.Text;
             item.TextImageRelation = TextImageRelation.ImageAboveText;
-            item.ToolTipText = data.ToolTipText;
-            item.AccessibleName = hasText ? null : data.ToolTipText;
+            string? toolTipText = string.IsNullOrEmpty(data.ToolTipText) ? data.CommandToolTipText : data.ToolTipText;
+            item.ToolTipText = toolTipText;
+            item.AccessibleName = hasText ? null : toolTipText;
             item.AutoSize = hasText || buttonSize.IsEmpty;
             if (!item.AutoSize)
                 item.Size = buttonSize;

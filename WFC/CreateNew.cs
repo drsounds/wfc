@@ -13,9 +13,17 @@
         public CreateNew(IEnumerable<WFCDocTemplate> templates)
         {
             InitializeComponent();
+            components = new System.ComponentModel.Container();
+            ImageList icons = new(components)
+            {
+                ColorDepth = ColorDepth.Depth32Bit,
+                ImageSize = SystemInformation.SmallIconSize
+            };
+            listView1.SmallImageList = icons;
             foreach (WFCDocTemplate template in templates)
             {
-                ListViewItem item = new(template.Title) { Tag = template };
+                icons.Images.Add(template.Icon);
+                ListViewItem item = new(template.Title, icons.Images.Count - 1) { Tag = template };
                 item.SubItems.Add(template.Description);
                 listView1.Items.Add(item);
             }

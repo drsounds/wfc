@@ -23,7 +23,12 @@ namespace DrSounds.WFC.Example
                 Description = "A document that is edited in a form view",
                 FileExtension = ".contact"
             });
-            return true;
+
+            // Opens the file on the command line, or creates a document.
+            EnableShellOpen();
+            WFCCommandLineInfo commandLine = new();
+            ParseCommandLine(commandLine);
+            return ProcessShellCommand(commandLine);
         }
 
         protected override WFCFrame CreateFrame() => new ExampleFrame { App = this };
