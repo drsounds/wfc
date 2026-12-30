@@ -23,6 +23,13 @@ namespace DrSounds.WFC.Example
                 Description = "A document that is edited in a form view",
                 FileExtension = ".contact"
             });
+            AddDocTemplate(new WFCMultiDocTemplate<AnimationDocument, AnimationView>
+            {
+                Icon = SystemIcons.Application,
+                Title = "Animation",
+                Description = "A rectangle that is animated with keyframes",
+                FileExtension = ".animation"
+            });
 
             // Loads the plugins in the Plugins folder. The user manages them in Tools > Preferences.
             Plugins.LoadPlugins();

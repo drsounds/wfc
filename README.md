@@ -68,6 +68,7 @@ Microsoft, Windows, and MFC are trademarks of Microsoft.
 - ✅ 📝 Form views, scroll views, and dialogs with data exchange (`CFormView`, `CScrollView`, `CDialog`)
 - ✅ 🧰 Customizable rebars and toolbars that dock, float, and remember their layout (`CReBar`, `CToolBar`)
 - ✅ 📌 Dockable panes with tabs, floating windows, and auto hide (`CDockablePane`)
+- ✅ 🎞️ Animations with transitions and keyframes (`CAnimationController`, `CKeyFrame`)
 - ✅ 🖌️ Themes for menus, toolbars, and panes in the look of Office, Visual Studio, and Windows (`CMFCVisualManager`)
 - ✅ 🎛️ Command routing with enums, for menus, toolbars, and shortcuts (`ON_COMMAND`, `ON_UPDATE_COMMAND_UI`)
 - ✅ 💾 Binary serialization for loading and saving documents, also in the file format of MFC (`CArchive`)
@@ -108,8 +109,8 @@ The application asks for a document type when it starts. Choose the example
 document, and type some text. Use **File > Save** to save it and **File > Open** to load it
 again. The example uses MDI child windows: create multiple documents and use
 the **Window** menu to switch between or arrange them. An asterisk in a window
-title indicates unsaved changes. The **Contact** document type shows a form view.
-The example also supports Undo, Redo, Cut,
+title indicates unsaved changes. The **Contact** document type shows a form view,
+and **Animation** an animated rectangle. The example also supports Undo, Redo, Cut,
 Copy, Paste, Print, and Print Preview.
 
 ### macOS and Linux (preview)
@@ -728,7 +729,71 @@ Override `CreateRenderer` to draw menus and toolbars yourself, or methods such a
 `OnDrawPaneCaption` and `OnFillBarBackground` for the other parts. Override
 `OnChangeVisualManager` of the frame to adapt your own controls when the theme changes.
 
-### 8. Make the application extensible
+### 8. Animate a view
+
+The animation classes work like those of MFC. A `WFCAnimation` is a number, point,
+size, rectangle, or color that changes over time. Add transitions to it, start its
+group with the controller, and draw its current `Value`:
+
+```csharp
+public class MovingView : WFCView
+{
+    private readonly WFCAnimationController controller = new();
+    private readonly WFCAnimationRect box = new(new Rectangle(10, 10, 50, 50)) { FixedSize = true };
+    private readonly WFCAnimationColor color = new(Color.White);
+
+    public MovingView()
+    {
+        DoubleBuffered = true;
+        controller.SetRelatedWnd(this);                  // Redraw this view
+        controller.EnableAnimationTimerEventHandler();   // while an animation runs.
+        controller.AddAnimationObject(box);
+        controller.AddAnimationObject(color);
+    }
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        WFCSmoothStopTransition move = new(0.5, e.X);
+        box.AddTransition(move, new WFCSmoothStopTransition(0.5, e.Y), null, null);
+
+        // Turn red when the box has arrived.
+        WFCLinearTransition green = new(0.3, 0), blue = new(0.3, 0);
+        WFCKeyFrame arrived = new(move);
+        green.SetKeyframes(arrived);
+        blue.SetKeyframes(arrived);
+        color.AddTransition(null, green, blue);
+
+        controller.AnimateGroup(0);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        using SolidBrush brush = new(color.Value);
+        e.Graphics.FillRectangle(brush, box.Value);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            controller.Dispose();
+        base.Dispose(disposing);
+    }
+}
+```
+
+Transitions of one variable run one after another. A `WFCKeyFrame` is a moment,
+such as the end of a transition or half a second after another keyframe, and
+`SetKeyframes` starts and ends transitions there. If you start an animation while
+another one runs, it continues from the current value, so the user can click again
+before the box arrives.
+
+The transitions have the names and curves of MFC. The
+[porting guide](docs/mfc-porting-guide.md#animations) has a table, and
+**File > New > Animation** in the example shows the walkthrough of MFC.
+
+### 9. Make the application extensible
 
 Documents, views, and toolbars are enough for many applications. If others should be able to extend
 yours, use the optional level above them. An application that does not use it is not affected.

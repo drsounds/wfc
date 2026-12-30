@@ -232,6 +232,37 @@ as `ExampleView` does.
 GDI excludes the right and bottom edge of a rectangle, while `DrawRectangle`
 includes them. Use `rect.Width - 1` and `rect.Height - 1` for the same pixels.
 
+### Animations
+
+These classes need a version of WFC after 0.2.13. They replace the wrapper of the
+Windows Animation API in `afxanimationcontroller.h`. The names have the prefix
+`WFC` instead of `C`, except that `CAnimationBaseObject` is `WFCAnimation`, and the
+curves are the same as in MFC. Nothing has to be deleted: drop
+`m_bAutodestroy...` and `SetAutodestroyTransitions`.
+
+| MFC | WFC |
+| --- | --- |
+| `CAnimationController` | `WFCAnimationController`. Dispose it with the view |
+| `CAnimationBaseObject` | `WFCAnimation` |
+| `CAnimationValue`, `CAnimationPoint`, `CAnimationSize`, `CAnimationRect`, `CAnimationColor` | `WFCAnimationValue`, `WFCAnimationPoint`, `WFCAnimationSize`, `WFCAnimationRect`, `WFCAnimationColor` |
+| `m_rect = CRect(...)`, `SetDefaultValue` | `DefaultValue = ...` |
+| `(CRect)m_rect`, `GetValue` | `Value`. As in MFC, it changes when the controller is updated |
+| `GetLeft()`, `GetR()`, `GetX()`, `GetCX()` | `Left`, `R`, `X`, `Width`, which are of the type `WFCAnimationVariable` |
+| `m_bFixedSize` | `FixedSize` |
+| `new CLinearTransition(duration, value)` and the other transitions | `new WFCLinearTransition(duration, value)`, with the same arguments. Durations are in seconds |
+| `UI_ANIMATION_SLOPE_INCREASING` | `WFCAnimationSlope.Increasing` |
+| `CCustomTransition`, `CCustomInterpolator` | A class derived from `WFCBaseTransition` whose `CreateInterpolator` returns a `WFCInterpolator` |
+| `CKeyFrame`, `CreateKeyframe`, `GetKeyframeStoryboardStart`, `SetKeyframes` | `WFCKeyFrame` and the same methods |
+| `AddAnimationObject`, `AnimateGroup`, `ScheduleGroup`, `IsAnimationInProgress` | The same members |
+| `SetRelatedWnd`, `EnableAnimationTimerEventHandler` | The same methods. Without the timer, call `UpdateAnimationManager` |
+| `EnablePriorityComparisonHandler`, `OnHasPriorityTrim` that returns `TRUE` | Remove them. A new animation always takes over |
+| `EnableStoryboardEventHandler`, `EnableValueChangedEvent`, `EnableAnimationManagerEvent` | Remove them. The `On...` methods of the controller are always called |
+| `GetUIAnimationManager()->AbandonAllStoryboards()` | `AbandonAllStoryboards()` |
+| `GetUIAnimationTimer()->GetTime()` | `GetTime()` |
+
+`AnimationView` in the example is the walkthrough *Adding Animation to an MFC
+Project*, translated line by line.
+
 ### Dialogs
 
 | MFC | Windows Forms |
@@ -722,6 +753,9 @@ large parts of `WFCFrame`.
 | Visual managers draw menus, toolbars, the status bar, and panes, but not document tabs or controls in views. There is none for Office XP or Visual Studio 2008 | Use the closest one, or derive from `WFCVisualManager` |
 | Panes dock one after another at a side, not in nested rows and columns, and have no docking markers or tabbed documents | Dock them with `DockPaneAfter` and `AttachPane` |
 | `ProfileDirectory` stores toolbars, and the `Preferences` of `WFCAspect` classes, which are newer than 0.2.13 | Use the registry or your own file for other settings |
+| `CLinearTransitionFromSpeed`, `CParabolicTransitionFromAcceleration`, and `CSmoothStopTransition` start and end like MFC between two keyframes, but are not identical in the middle | Give the transition its own duration if it matters |
+| A new animation cannot wait for or be refused by a running one (`OnHasPriority...` that returns `FALSE`, `SetLongestAcceptableDelay`) | Check `IsAnimationInProgress`, or start it from `OnStoryboardStatusChanged` |
+| No `CAnimateCtrl` for AVI files | Use a `PictureBox` with an animated GIF |
 | No OLE documents, OLE containers, ODBC, or DAO classes | Ask the user what should replace them |
 
 ## Common mistakes
