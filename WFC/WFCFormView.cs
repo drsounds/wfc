@@ -67,12 +67,18 @@ namespace DrSounds.WFC
             base.OnUpdate(document, hint);
         }
 
+#if WINDOWS
         private const uint CF_UNICODETEXT = 13;
 
         // Unlike the Clipboard class, this does not open the clipboard, so it cannot fail while the application is idle.
         [DllImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool IsClipboardFormatAvailable(uint format);
+
+        private static bool ClipboardHasText => IsClipboardFormatAvailable(CF_UNICODETEXT);
+#else
+        private static bool ClipboardHasText => Clipboard.ContainsText();
+#endif
 
         private TextBoxBase? FocusedTextBox
         {
@@ -94,7 +100,7 @@ namespace DrSounds.WFC
         /// <inheritdoc/>
         public override bool CanCopy => FocusedTextBox is { SelectionLength: > 0 } and not TextBox { UseSystemPasswordChar: true };
         /// <inheritdoc/>
-        public override bool CanPaste => FocusedTextBox is { ReadOnly: false } && IsClipboardFormatAvailable(CF_UNICODETEXT);
+        public override bool CanPaste => FocusedTextBox is { ReadOnly: false } && ClipboardHasText;
         /// <inheritdoc/>
         public override void Undo() => FocusedTextBox?.Undo();
         /// <inheritdoc/>
@@ -138,10 +144,11 @@ namespace DrSounds.WFC
         {
             ArgumentNullException.ThrowIfNull(form);
             Form = form;
+            Size size = form.ClientSize;
             form.TopLevel = false;
             form.FormBorderStyle = FormBorderStyle.None;
             form.WindowState = FormWindowState.Normal;
-            SetScrollSizes(form.ClientSize);
+            SetScrollSizes(size);
             form.Dock = DockStyle.Fill;
             form.FormClosing += Form_FormClosing;
             Controls.Add(form);

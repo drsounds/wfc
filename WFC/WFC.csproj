@@ -2,9 +2,9 @@
 
   <PropertyGroup>
     <OutputType>Library</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFrameworks>net10.0-windows;net10.0</TargetFrameworks>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Nullable>enable</Nullable>
-    <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <PackageId>DrSounds.WFC</PackageId>
     <Version>0.2.11</Version>
@@ -16,6 +16,29 @@
     <RepositoryUrl>https://github.com/drsounds/wfc</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
   </PropertyGroup>
+
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
+    <Using Include="System.Drawing.Drawing2D" />
+    <Using Include="System.Drawing.Imaging" />
+    <Using Include="System.Drawing.Printing" />
+  </ItemGroup>
+
+  <!-- macOS and Linux: the same source on Majorsilence.Forms instead of Windows Forms. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <PackageReference Include="Majorsilence.Forms" Version="26.13.1" />
+    <Using Include="Majorsilence.Forms" />
+    <Using Include="Majorsilence.Forms.Drawing" />
+    <Using Include="Majorsilence.Forms.Drawing.Drawing2D" />
+    <Using Include="Majorsilence.Forms.Drawing.Imaging" />
+    <Using Include="Majorsilence.Forms.Printing" />
+    <Using Include="System.Drawing" />
+    <Using Include="Majorsilence.Forms.ComponentResourceManager" Alias="ComponentResourceManager" />
+    <Using Include="System.Drawing.SystemColors" Alias="SystemColors" />
+  </ItemGroup>
 
   <ItemGroup>
     <None Include="..\README.md" Pack="true" PackagePath="\" />

@@ -74,16 +74,27 @@ namespace DrSounds.WFC
         public void SetMessageText(string text)
         {
             ArgumentNullException.ThrowIfNull(text);
-            if (StatusBar is { Items: [ToolStripStatusLabel pane, ..] } && !boundItems.ContainsKey(pane))
+            SetMessageText(StatusBar, text);
+        }
+
+        private void SetMessageText(WFCStatusBar? statusBar, string text)
+        {
+            if (statusBar is { Items: [ToolStripStatusLabel pane, ..] } && !boundItems.ContainsKey(pane))
                 pane.Text = text.Replace("&", "&&");
         }
 
+#if WINDOWS
         /// <inheritdoc/>
         protected override void OnControlAdded(ControlEventArgs e)
         {
             base.OnControlAdded(e);
-            if (e.Control is not WFCStatusBar statusBar)
-                return;
+            if (e.Control is WFCStatusBar statusBar)
+                OnStatusBarAdded(statusBar);
+        }
+#endif
+
+        internal void OnStatusBarAdded(WFCStatusBar statusBar)
+        {
             standardMenu.StatusBar.Available = true;
             if (!DesignMode)
                 AttachStatusBar(statusBar);
@@ -94,16 +105,20 @@ namespace DrSounds.WFC
         {
             statusBar.Attach(this);
             describedCommandId = 0;
-            SetMessageText(idleMessage);
+            SetMessageText(statusBar, idleMessage);
         }
 
+#if WINDOWS
         /// <inheritdoc/>
         protected override void OnControlRemoved(ControlEventArgs e)
         {
             base.OnControlRemoved(e);
             if (e.Control is WFCStatusBar)
-                standardMenu.StatusBar.Available = StatusBar is not null;
+                OnStatusBarRemoved();
         }
+#endif
+
+        internal void OnStatusBarRemoved() => standardMenu.StatusBar.Available = StatusBar is not null;
 
         private (string Description, string? ToolTip)? FindMessageString(int commandId)
         {
@@ -134,7 +149,11 @@ namespace DrSounds.WFC
         {
             // In a submenu, the item that opened it is selected too, but that rarely has a command.
             ToolStripItem? menuItem = boundItems.Keys
+#if WINDOWS
                 .LastOrDefault(item => item.Selected && item.Owner is ToolStripDropDown { Visible: true });
+#else
+                .LastOrDefault(item => item.Selected && item.OwnerItem is ToolStripDropDownItem { DropDown.Visible: true });
+#endif
             if (menuItem is not null)
                 return boundItems[menuItem].CommandId;
 

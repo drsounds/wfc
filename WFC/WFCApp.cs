@@ -1,5 +1,4 @@
 ﻿using System.ComponentModel;
-using System.Drawing.Printing;
 
 namespace DrSounds.WFC
 {
@@ -117,7 +116,9 @@ namespace DrSounds.WFC
             for (int i = 0; i < arguments.Count; i++)
             {
                 string argument = arguments[i];
-                bool isFlag = argument.StartsWith('/') || argument.StartsWith('-');
+                // On macOS and Linux, a slash also starts a path.
+                bool isPath = !OperatingSystem.IsWindows() && (argument.LastIndexOf('/') > 0 || File.Exists(argument));
+                bool isFlag = argument.StartsWith('-') || (argument.StartsWith('/') && !isPath);
                 commandLine.ParseParam(isFlag ? argument[1..] : argument, isFlag, i == arguments.Count - 1);
             }
         }

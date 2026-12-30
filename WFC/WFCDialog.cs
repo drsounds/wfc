@@ -42,7 +42,7 @@ namespace DrSounds.WFC
         /// <summary>Shows the dialog and waits until the user closes it, like <c>CDialog::DoModal</c>.</summary>
         /// <param name="owner">The window that the dialog belongs to, or null for the active window.</param>
         /// <returns>The button that the user chose.</returns>
-        public DialogResult DoModal(IWin32Window? owner = null) => ShowDialog(owner);
+        public DialogResult DoModal(IWin32Window? owner = null) => ShowDialog(owner!);
 
         /// <summary>Transfers data between the controls and variables, like <c>CWnd::UpdateData</c>.</summary>
         /// <param name="saveAndValidate">Whether to read and validate the controls; otherwise the controls are set.</param>

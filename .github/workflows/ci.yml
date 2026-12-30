@@ -20,7 +20,7 @@ jobs:
       - name: Build solution
         run: dotnet build WFC.slnx --configuration Release
       - name: Test
-        run: dotnet test WFC.Tests/WFC.Tests.csproj --configuration Release --no-build
+        run: dotnet test WFC.Tests/WFC.Tests.csproj --configuration Release --framework net10.0-windows --no-build
       - name: Build applications from the templates
         run: |
           foreach ($template in 'app', 'frame', 'formview', 'dialog') { dotnet new install "templates/content/wfc-$template" }
@@ -51,6 +51,25 @@ jobs:
           name: templates-package
           path: templates-package/*.nupkg
           if-no-files-found: error
+
+  # The build for macOS and Linux, which uses Majorsilence.Forms instead of Windows Forms.
+  cross-platform:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      AVALONIA_TELEMETRY_OPTOUT: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build example
+        run: dotnet build WFC.Example/WFC.Example.csproj --configuration Release --framework net10.0
+      - name: Test
+        run: dotnet test WFC.Tests/WFC.Tests.csproj --configuration Release --framework net10.0
 
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

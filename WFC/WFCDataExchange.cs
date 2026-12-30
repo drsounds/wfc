@@ -145,9 +145,9 @@ namespace DrSounds.WFC
             }
         }
 
-        internal static void ShowFailure(Control owner, Control? control, string message)
+        internal static void ShowFailure(IWin32Window owner, Control? control, string message)
         {
-            MessageBox.Show(owner, message, owner.FindForm()?.Text ?? string.Empty, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(owner, message, (owner as Form ?? (owner as Control)?.FindForm())?.Text ?? string.Empty, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             control?.Select();
             (control as TextBoxBase)?.SelectAll();
         }

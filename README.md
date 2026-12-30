@@ -99,7 +99,7 @@ From the repository root, build and run the included example:
 
 ```shell
 dotnet build WFC.slnx
-dotnet run --project WFC.Example/WFC.Example.csproj
+dotnet run --project WFC.Example/WFC.Example.csproj --framework net10.0-windows
 ```
 
 The application asks for a document type when it starts. Choose the example
@@ -109,6 +109,37 @@ the **Window** menu to switch between or arrange them. An asterisk in a window
 title indicates unsaved changes. The **Contact** document type shows a form view.
 The example also supports Undo, Redo, Cut,
 Copy, Paste, Print, and Print Preview.
+
+### macOS and Linux (preview)
+
+Microsoft's Windows Forms only runs on Windows. On macOS and Linux, WFC uses
+[Majorsilence.Forms](https://github.com/majorsilence/Majorsilence.Forms), a
+beta library with the same programming model and an MIT license. The Windows
+version of WFC does not use it.
+
+Run the example with the .NET 10 SDK:
+
+```shell
+dotnet run --project WFC.Example --framework net10.0
+```
+
+To build your own application for macOS and Linux, target `net10.0`, reference
+`Majorsilence.Forms.Avalonia`, and import `Majorsilence.Forms` instead of
+`System.Windows.Forms`. [WFC.Example.csproj](WFC.Example/WFC.Example.csproj)
+builds one source for both. Copy
+[ComponentResourceManager.cs](WFC.Example/ComponentResourceManager.cs) too if
+your forms have images from the designer.
+
+What is different there:
+
+- The Windows Forms designer needs Windows. Its files do run on macOS and Linux
+  if they do not spell out `System.Windows.Forms`.
+- `RegisterShellFileTypes` does nothing. Declare document types in the
+  application bundle or the `.desktop` file.
+- A floating toolbar docks when you drag its grip, not its caption.
+- Print Setup is a dialog of Majorsilence.Forms.
+- The menu bar is in the window, also on macOS.
+- A command line argument with a slash can be a path, so prefer `-p` to `/p`.
 
 ## Tutorial: create a text document
 

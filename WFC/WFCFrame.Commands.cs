@@ -10,7 +10,11 @@ namespace DrSounds.WFC
 
         private readonly Dictionary<ToolStripItem, CommandBinding> boundItems = new();
         private readonly HashSet<ToolStripItem> hookedItems = new();
+#if WINDOWS
         private readonly HashSet<ToolStripDropDown> trackedMenus = new();
+#else
+        private readonly HashSet<ToolStripItem> trackedMenus = new();
+#endif
         private readonly Dictionary<Keys, int> accelerators = new();
 
         /// <summary>
@@ -136,14 +140,14 @@ namespace DrSounds.WFC
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            // Application.Idle is static, so it may only refer to the frame while its window exists.
-            Application.Idle += Application_Idle;
+            // The event is static, so it may only refer to the frame while its window exists.
+            WFCPlatform.Idle += Application_Idle;
         }
 
         /// <inheritdoc/>
         protected override void OnHandleDestroyed(EventArgs e)
         {
-            Application.Idle -= Application_Idle;
+            WFCPlatform.Idle -= Application_Idle;
             base.OnHandleDestroyed(e);
         }
 
@@ -198,10 +202,10 @@ namespace DrSounds.WFC
                 or WFCCommandId.ViewToolBars => true,
             WFCCommandId.ViewToolBar => MainToolBar is not null,
             WFCCommandId.ViewStatusBar => StatusBar is not null,
-            WFCCommandId.IndicatorCaps => IsKeyLocked(Keys.CapsLock),
-            WFCCommandId.IndicatorNum => IsKeyLocked(Keys.NumLock),
-            WFCCommandId.IndicatorScroll => IsKeyLocked(Keys.Scroll),
-            WFCCommandId.IndicatorOverwrite => IsKeyLocked(Keys.Insert),
+            WFCCommandId.IndicatorCaps => Control.IsKeyLocked(Keys.CapsLock),
+            WFCCommandId.IndicatorNum => Control.IsKeyLocked(Keys.NumLock),
+            WFCCommandId.IndicatorScroll => Control.IsKeyLocked(Keys.Scroll),
+            WFCCommandId.IndicatorOverwrite => Control.IsKeyLocked(Keys.Insert),
             WFCCommandId.WindowNew => documentMode == WFCDocumentMode.Mdi && ActiveDocument is not null,
             WFCCommandId.WindowCascade or WFCCommandId.WindowTileHorizontal or WFCCommandId.WindowTileVertical
                 or WFCCommandId.WindowArrangeIcons => documentMode == WFCDocumentMode.Mdi,
@@ -246,15 +250,22 @@ namespace DrSounds.WFC
                 if (boundItems.TryGetValue(item, out CommandBinding binding))
                     OnCommand(new WFCToolBarCommandEventArgs(binding.CommandId, item));
             };
-            item.OwnerChanged += (_, _) => TrackMenu(item.Owner);
-            item.Disposed += (_, _) =>
+            WFCPlatform.AddDisposed(item, (_, _) =>
             {
                 boundItems.Remove(item);
                 hookedItems.Remove(item);
-            };
+            });
+#if WINDOWS
+            item.OwnerChanged += (_, _) => TrackMenu(item.Owner);
             TrackMenu(item.Owner);
+#else
+            // In Majorsilence.Forms, the owner of an item in a menu is the menu bar, and the item above it opens the menu.
+            item.OwnerChanged += (_, _) => TrackMenu(item.OwnerItem);
+            TrackMenu(item.OwnerItem);
+#endif
         }
 
+#if WINDOWS
         private void TrackMenu(ToolStrip? owner)
         {
             if (owner is not ToolStripDropDown menu || !trackedMenus.Add(menu))
@@ -262,6 +273,13 @@ namespace DrSounds.WFC
             menu.Opening += (_, _) => UpdateBoundItems(item => ReferenceEquals(item.Owner, menu));
             menu.Disposed += (_, _) => trackedMenus.Remove(menu);
         }
+#else
+        private void TrackMenu(ToolStripItem? owner)
+        {
+            if (owner is ToolStripDropDownItem menu && trackedMenus.Add(menu))
+                menu.DropDownOpening += (_, _) => UpdateBoundItems(item => ReferenceEquals(item.OwnerItem, menu));
+        }
+#endif
 
         private void UpdateBoundItems(Func<ToolStripItem, bool> predicate)
         {
@@ -291,7 +309,7 @@ namespace DrSounds.WFC
         {
             if (!Visible || DesignMode)
                 return;
-            UpdateBoundItems(item => item.Owner is not (null or ToolStripDropDown));
+            UpdateBoundItems(item => item.Owner is not (null or ToolStripDropDown) && item.OwnerItem is null);
             UpdateMessage();
         }
 

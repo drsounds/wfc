@@ -39,7 +39,12 @@ namespace DrSounds.WFC
         /// </summary>
         [DefaultValue((string?)null)]
         [Browsable(false)]
+#if WINDOWS
         public ContainerControl? ContainerControl { get; set; }
+#else
+        // A form of Majorsilence.Forms is not a ContainerControl.
+        public Component? ContainerControl { get; set; }
+#endif
 
         /// <inheritdoc/>
         public override ISite? Site
@@ -79,13 +84,13 @@ namespace DrSounds.WFC
                 if (commands.Remove(item))
                 {
                     if (!prompts.ContainsKey(item))
-                        item.Disposed -= Item_Disposed;
+                        WFCPlatform.RemoveDisposed(item, Item_Disposed);
                     frame?.DisconnectDesignedItem(item);
                 }
                 return;
             }
             if (commands.TryAdd(item, command) && !prompts.ContainsKey(item))
-                item.Disposed += Item_Disposed;
+                WFCPlatform.AddDisposed(item, Item_Disposed);
             commands[item] = command;
             frame?.ConnectDesignedItem(item, command);
             ApplyPrompt(item);
@@ -121,11 +126,11 @@ namespace DrSounds.WFC
             if (string.IsNullOrEmpty(prompt))
             {
                 if (prompts.Remove(item) && !commands.ContainsKey(item))
-                    item.Disposed -= Item_Disposed;
+                    WFCPlatform.RemoveDisposed(item, Item_Disposed);
                 return;
             }
             if (prompts.TryAdd(item, prompt) && !commands.ContainsKey(item))
-                item.Disposed += Item_Disposed;
+                WFCPlatform.AddDisposed(item, Item_Disposed);
             prompts[item] = prompt;
             ApplyPrompt(item);
         }

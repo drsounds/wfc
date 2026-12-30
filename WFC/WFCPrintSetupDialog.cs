@@ -1,5 +1,5 @@
+#if WINDOWS
 using System.ComponentModel;
-using System.Drawing.Printing;
 using System.Runtime.InteropServices;
 
 namespace DrSounds.WFC
@@ -90,3 +90,29 @@ namespace DrSounds.WFC
         }
     }
 }
+#else
+using System.ComponentModel;
+
+namespace DrSounds.WFC
+{
+    /// <summary>The Print Setup dialog, like the MFC <c>CPrintDialog</c> class with <c>bPrintSetupOnly</c>.</summary>
+    [ToolboxItem(false)]
+    public class WFCPrintSetupDialog : CommonDialog
+    {
+        /// <summary>Gets or sets the settings that the dialog shows and changes. They include the printer.</summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public PageSettings PageSettings { get; set; } = new();
+
+        /// <inheritdoc/>
+        public override void Reset() => PageSettings = new PageSettings();
+
+        /// <inheritdoc/>
+        protected override bool RunDialog(IntPtr hwndOwner)
+        {
+            using PageSetupDialog dialog = new() { PageSettings = PageSettings, PrinterSettings = PageSettings.PrinterSettings };
+            return dialog.ShowDialog() == DialogResult.OK;
+        }
+    }
+}
+#endif

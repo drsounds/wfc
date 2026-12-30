@@ -1,5 +1,7 @@
 using System.ComponentModel;
+#if WINDOWS
 using System.Windows.Forms.Design;
+#endif
 
 namespace DrSounds.WFC
 {
@@ -70,6 +72,23 @@ namespace DrSounds.WFC
                 frame.AttachStatusBar(this);
         }
 
+#if !WINDOWS
+        private WFCFrame? frame;
+
+        /// <inheritdoc/>
+        protected override void OnParentChanged(EventArgs e)
+        {
+            base.OnParentChanged(e);
+            // Majorsilence.Forms does not tell a form when it gets or loses a control.
+            WFCFrame? previous = frame;
+            frame = FindForm() as WFCFrame;
+            if (frame == previous)
+                return;
+            previous?.OnStatusBarRemoved();
+            frame?.OnStatusBarAdded(this);
+        }
+#endif
+
         /// <summary>Finds the pane that <see cref="SetIndicators"/> created for a command.</summary>
         /// <param name="command">The command.</param>
         /// <returns>The zero-based index of the pane, or -1.</returns>
@@ -97,7 +116,7 @@ namespace DrSounds.WFC
         public void SetPaneWidth(int index, int width)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(width);
-            ToolStripItem pane = Items[index];
+            ToolStripItem pane = (ToolStripItem)Items[index];
             pane.AutoSize = false;
             pane.Width = width;
         }
@@ -124,16 +143,20 @@ namespace DrSounds.WFC
     /// <remarks>
     /// Give it a command such as <see cref="WFCCommand.IndicatorCaps"/>, and the frame enables it while the key is on.
     /// </remarks>
+#if WINDOWS
     [ToolStripItemDesignerAvailability(ToolStripItemDesignerAvailability.StatusStrip)]
+#endif
     public class WFCStatusBarPane : ToolStripStatusLabel
     {
+#if WINDOWS // Majorsilence.Forms does not call OnPaint for items, and shows the text in gray.
         /// <inheritdoc/>
         protected override void OnPaint(PaintEventArgs e)
         {
             if (Enabled || Owner is not { } owner)
                 base.OnPaint(e);
             else
-                owner.Renderer.DrawToolStripStatusLabelBackground(new ToolStripItemRenderEventArgs(e.Graphics, this));
+                owner.Renderer!.DrawToolStripStatusLabelBackground(new ToolStripItemRenderEventArgs(e.Graphics, this));
         }
+#endif
     }
 }

@@ -36,11 +36,11 @@ namespace DrSounds.WFC
                 else
                     OnCommand(e);
             };
-            // Application.Idle is static, so it may only refer to the toolbar while its window exists.
+            // The event is static, so it may only refer to the toolbar while its window exists.
             if (ToolBarCtrl.IsHandleCreated)
-                Application.Idle += Application_Idle;
-            ToolBarCtrl.HandleCreated += (_, _) => Application.Idle += Application_Idle;
-            ToolBarCtrl.HandleDestroyed += (_, _) => Application.Idle -= Application_Idle;
+                WFCPlatform.Idle += Application_Idle;
+            ToolBarCtrl.HandleCreated += (_, _) => WFCPlatform.Idle += Application_Idle;
+            ToolBarCtrl.HandleDestroyed += (_, _) => WFCPlatform.Idle -= Application_Idle;
         }
 
         /// <summary>Occurs when the user chooses a command, like the MFC <c>ON_COMMAND</c> message.</summary>
@@ -215,13 +215,13 @@ namespace DrSounds.WFC
         /// <summary>Sets the text shown under the image of a button.</summary>
         /// <param name="index">The zero-based index of the button.</param>
         /// <param name="text">The new text.</param>
-        public void SetButtonText(int index, string text) => ToolBarCtrl.SetItemText(ToolBarCtrl.Items[index], text);
+        public void SetButtonText(int index, string text) => ToolBarCtrl.SetItemText((ToolStripItem)ToolBarCtrl.Items[index], text);
 
         /// <summary>Sets the tooltip of a button.</summary>
         /// <param name="index">The zero-based index of the button.</param>
         /// <param name="text">The tooltip, or null to use the button's text.</param>
         public void SetButtonToolTip(int index, string? text) =>
-            ToolBarCtrl.SetItemToolTip(ToolBarCtrl.Items[index], text);
+            ToolBarCtrl.SetItemToolTip((ToolStripItem)ToolBarCtrl.Items[index], text);
 
         /// <summary>Docks the toolbar in a new row at a side of a container. The user can drag it to the other sides.</summary>
         /// <param name="container">The container that receives the toolbar.</param>

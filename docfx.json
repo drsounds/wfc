@@ -8,7 +8,8 @@
       ],
       "dest": "api",
       "properties": {
-        "EnableWindowsTargeting": "true"
+        "EnableWindowsTargeting": "true",
+        "TargetFramework": "net10.0-windows"
       }
     }
   ],
