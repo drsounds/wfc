@@ -68,6 +68,9 @@ namespace DrSounds.WFC
         /// </remarks>
         public Func<WFCFrame, MenuStrip>? MenuFactory { get; set; }
 
+        /// <summary>Gets the plugin that added the document type, or null if the application did.</summary>
+        public WFCPlugin? Plugin { get; internal set; }
+
         /// <summary>Gets whether the frame may display multiple documents for this template.</summary>
         public virtual bool SupportsMultipleDocuments => true;
 

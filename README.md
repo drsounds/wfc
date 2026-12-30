@@ -76,6 +76,7 @@ Microsoft, Windows, and MFC are trademarks of Microsoft.
 - ✅ 📊 Status bar with command descriptions and indicators (`CStatusBar`)
 - ✅ 🗂️ A menu for each document type, and accelerators without menu items
 - ✅ 📂 Files from the command line, drag and drop, and Windows Explorer (`CCommandLineInfo`, `RegisterShellFileTypes`)
+- ✅ 🧩 Plugins from .dll files, with features, concepts, services, and a Preferences dialog
 - ✅ 🤖 [Porting guide](https://github.com/drsounds/wfc/blob/HEAD/docs/mfc-porting-guide.md) for developers and coding agents
 
 **Next**
@@ -726,6 +727,107 @@ public class DarkRedManager : WFCVisualManager
 Override `CreateRenderer` to draw menus and toolbars yourself, or methods such as
 `OnDrawPaneCaption` and `OnFillBarBackground` for the other parts. Override
 `OnChangeVisualManager` of the frame to adapt your own controls when the theme changes.
+
+### 8. Make the application extensible
+
+Documents, views, and toolbars are enough for many applications. If others should be able to extend
+yours, use the optional level above them. An application that does not use it is not affected.
+
+| Class | Purpose | Manager |
+| --- | --- | --- |
+| `WFCPlugin` | A group of the others that the user can enable and disable, usually from a .dll file | `App.Plugins` |
+| `WFCConcept` | A whole area, such as contacts, with its document types, services, and features | `App.Concepts` |
+| `WFCFeature` | Something in the frame: menu commands, a toolbar, or a dockable pane | `App.Features` |
+| `WFCService` | Work without a user interface, which starts and stops with the application | `App.Services` |
+| `WFCAspect` | The base class of all of them, and of kinds of your own | `WFCAspectManager<T>` |
+
+Every aspect has an `Id`, `Title`, `Description`, and `Icon`, a `CommandMap` like that of a view or
+document, and `Preferences`. Commands reach aspects last, after the application. The managers derive
+from the generic `WFCAspectManager<T>`.
+
+Load plugins in `InitInstance`, after adding your own templates:
+
+```csharp
+Plugins.LoadPlugins();
+```
+
+This loads them from the folder `Plugins` next to the program and in the user's `ProfileDirectory`,
+unless you add other folders to `Plugins.Directories`. A plugin is either a .dll file in such a folder,
+or a subfolder with its dependencies, such as `Plugins/Acme/Acme.dll`.
+
+**Security:** a plugin is not isolated. It can do everything that the application can, so only load
+plugins from folders that other users cannot write to.
+
+#### Write a plugin
+
+Create a class library that refers to `DrSounds.WFC`, and to an assembly with the interfaces of
+your application if it has one:
+
+```csharp
+public class WordCountPlugin : WFCPlugin
+{
+    public WordCountPlugin()
+    {
+        Title = "Word Count";
+        Icon = SystemIcons.Information;
+    }
+
+    protected override void OnActivate(WFCAspectContext context) => context.Register(new WordCountFeature());
+}
+
+public class WordCountFeature : WFCFeature
+{
+    private readonly WFCCommand count;
+    private readonly WFCPreference<bool> countNumbers;
+
+    public WordCountFeature()
+    {
+        // The number of the command cannot collide with other plugins.
+        count = RegisterCommand("Count");
+        CommandMap.OnCommand(count, Count);
+        countNumbers = AddPreference("CountNumbers", "Count numbers as words", true);
+    }
+
+    protected override void OnAttachFrame(WFCFrameContext context)
+    {
+        context.AddMenuCommand("&Tools", count, "&Count Words", Keys.Control | Keys.Shift | Keys.W);
+        context.AddPane(new WordCountPane(), DockStyle.Right);
+    }
+
+    private void Count() { /* Uses App.MainFrame and countNumbers.Value. */ }
+}
+```
+
+The context records everything, so disabling the plugin removes its commands, bars, panes, and
+document types without a restart. The user is asked to save open documents of those types first.
+[WFC.Example.Plugin](https://github.com/drsounds/wfc/tree/HEAD/WFC.Example.Plugin) is a complete plugin
+with a concept and a service.
+
+Describe what a service can do with an interface, so that callers do not depend on its class:
+
+```csharp
+foreach (ISpellingChecker checker in App.Services.GetAll<ISpellingChecker>()) { /* ... */ }
+```
+
+To let plugins contribute a kind of object that only your application knows, derive a class from
+`WFCAspect` and add a manager before you load the plugins. `context.Register` then accepts it:
+
+```csharp
+public abstract class Importer : WFCAspect { public abstract void Import(string path); }
+
+AddAspectManager(new WFCAspectManager<Importer>(this));
+```
+
+#### Preferences
+
+![The Preferences dialog with a plugin](https://raw.githubusercontent.com/drsounds/wfc/HEAD/docs/preferences.png)
+
+If the application loads plugins or has aspects with preferences, the frame adds **Tools >
+Preferences**. To put the item elsewhere, connect one to `WFCCommand.ToolsPreferences` in the
+constructor of the frame. In the dialog, the user enables and disables plugins, sees why one could
+not be loaded, and changes the settings from `AddPreference`, which can be `bool`, `int`, `string`,
+or enum values. They are saved as readable text in `Preferences.json` in the `ProfileDirectory`, so
+do not use them for passwords.
 
 ## Build and release the NuGet package
 

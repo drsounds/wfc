@@ -144,6 +144,8 @@ namespace DrSounds.WFC
                 DockDesignedPanes();
             }
             InitializeTemplateMenus();
+            if (!DesignMode)
+                App?.AttachFrame(this);
             dockManager.Initialize(DesignMode ? null : BarStatePath);
 #if !WINDOWS
             if (base.MainMenuStrip is { } menu)

@@ -29,7 +29,10 @@ namespace DrSounds.WFC
                 menu = null;
             else if (menu != shownTemplateMenu)
                 menu?.Parent?.Controls.Remove(menu);
+            bool isNew = menu is not null && !templateMenus.ContainsValue(menu);
             templateMenus.Add(template, menu);
+            if (isNew)
+                AddMenuContributions(menu!);
             return menu;
         }
 

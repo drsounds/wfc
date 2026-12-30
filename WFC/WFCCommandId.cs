@@ -61,6 +61,37 @@ namespace DrSounds.WFC
         /// <summary>Closes the frame (<c>ID_APP_EXIT</c>).</summary>
         public const int AppExit = 0xE141;
 
+        /// <summary>Lets the user manage plugins and change preferences. This command does not exist in MFC.</summary>
+        public const int ToolsPreferences = 0xE8FE;
+
+        private static readonly Dictionary<string, int> registered = new();
+        private static readonly HashSet<int> registeredIds = new();
+
+        /// <summary>
+        /// Gets a command identifier for a name, like the Windows function <c>RegisterWindowMessage</c> does for messages. It
+        /// is outside the range for enums of the application, and the same every time the application runs.
+        /// </summary>
+        /// <param name="name">A name that is unique in the application, such as one that starts with a namespace.</param>
+        /// <returns>The identifier, which can be cast to <see cref="WFCCommand"/> where an enum is needed.</returns>
+        public static int Register(string name)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(name);
+            lock (registered)
+            {
+                if (registered.TryGetValue(name, out int commandId))
+                    return commandId;
+                // FNV-1a, because string.GetHashCode is different in every process.
+                uint hash = 2166136261;
+                foreach (byte value in System.Text.Encoding.UTF8.GetBytes(name))
+                    hash = unchecked((hash ^ value) * 16777619);
+                commandId = (int)(hash & 0x3FFFFFFF) | 0x40000000;
+                while (!registeredIds.Add(commandId))
+                    commandId = commandId == int.MaxValue ? 0x40000000 : commandId + 1;
+                registered.Add(name, commandId);
+                return commandId;
+            }
+        }
+
         /// <summary>Gets the command identifier of an enum value.</summary>
         /// <param name="command">A value of <see cref="WFCCommand"/> or of an enum of the application.</param>
         /// <returns>The number of the enum value.</returns>
