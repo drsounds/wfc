@@ -53,6 +53,7 @@ namespace DrSounds.WFC
             ToolStripMenuItem preview = new("Print Preview");
             fileToolStripMenuItem.DropDownItems.Insert(fileToolStripMenuItem.DropDownItems.IndexOf(printToolStripMenuItem) + 1, preview);
             printToolStripMenuItem.Click += (_, _) => PrintActiveView(false);
+            printToolStripButton.Click += (_, _) => PrintActiveView(false);
             preview.Click += (_, _) => PrintActiveView(true);
             undoToolStripMenuItem.Click += (_, _) => ExecuteEdit(view => view.CanUndo, view => view.Undo());
             readyToolStripMenuItem.Click += (_, _) => ExecuteEdit(view => view.CanRedo, view => view.Redo());
@@ -67,6 +68,21 @@ namespace DrSounds.WFC
         private Control? ActiveDocumentHost => IsMdiContainer ? ActiveMdiChild : documentTabs.SelectedTab;
         private WFCDocument? ActiveDocument => ActiveDocumentHost?.Tag as WFCDocument;
         private WFCView? ActiveView => ActiveDocumentHost?.Controls.OfType<WFCView>().FirstOrDefault();
+
+        /// <inheritdoc />
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            // Like MFC's idle command updates, so views need not announce CanPrint changes.
+            Application.Idle += Application_Idle;
+            Disposed += (_, _) => Application.Idle -= Application_Idle;
+        }
+
+        private void Application_Idle(object? sender, EventArgs e)
+        {
+            saveToolStripButton.Enabled = ActiveDocument is not null;
+            printToolStripButton.Enabled = ActiveView?.CanPrint == true;
+        }
 
         private void UpdateEditCommands()
         {

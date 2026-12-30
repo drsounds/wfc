@@ -124,13 +124,40 @@
     <value>17, 17</value>
   </metadata>
   <assembly alias="System.Drawing" name="System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a" />
-  <data name="toolStripButton1.Image" type="System.Drawing.Bitmap, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+  <data name="newToolStripButton.Image" type="System.Drawing.Bitmap, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
     <value>
         iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8
-        YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAACNSURBVDhPY/j27dt/SjADiHByciILoxjw4f1HkjDJBjy/
-        dfL/iW5TME2WASe6Tf4fqpUCG0KWARAXmBB2waSzr/4vuPQawwB0jNWArH0v/ksvfATGhAzBMABZMzGG
-        oBig07ASQzM2Q0Ds1hMvMQ1A14SOQRpBGMYHuZYkA7BhkKspMgCEqWcAJZiBUgAABzX8nOIkzeMAAAAA
-        SUVORK5CYII=
+        YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAADWSURBVDhPrZNBDgIhDEXnCK49gUvPwIm8gEu5hhtPYuLC
+        FYdw48pqBLboJ3TSgTJG4yQEKO3jt1OGQXwhhA0RLWKMiQf2sEs/df122pcgh/m4XTIk73HeheAGOJ12
+        q3Q5H3IgA7CHvUB0JUW2Y+fn7ZoDMAuog5+qQubMwdIm1uS9XzcQlizyTsaYZlhroayFaAoAuNNjMmBT
+        IXUNAOwBJGRMRfsLGoAV4QyXTGpR98HXANBkJ/4EYEm9GsymIPP5G0DrBbY1RawVdDpxfKWzgI9PVzi8
+        APMCML0Q/u+IAAAAAElFTkSuQmCC
+</value>
+  </data>
+  <data name="openToolStripButton.Image" type="System.Drawing.Bitmap, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+    <value>
+        iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAACXBIWXMAAA7DAAAOwwHHb6hkAAABCUlE
+        QVR4Xp2SsWrDMBCG/Qbtk5Q+QvErdLEhgQ7eDXmCTh6dzqVQaAOe+gDJoN1TFkFIspgOSSGBcxLZHq85
+        wxULGXNU8A131v9JluTxMMbc13UNV7ADUN+TDJbsfkq4m3yh9/iGoxfVSljcx1/4Wky5uT+W2JXkeY6+
+        7zu0Ag6/zjXejD8o5EDfzucLlnBiHAGF29VW3wdnB+ZiOETYgqZpHkhAkwfChHgHfEAcHhbw5M4ZUM0B
+        mYCKKIpQKYVFUSD3eugVLOM4poaIxXxhC6qqes6yTCxI06ktoNentRYLgiDovQUIw1As2ay3loB+4z1J
+        ErFg9jmzBPSYnpRS1JRiCwDglor/8AtwxpE3qL85yQAAAABJRU5ErkJggg==
+</value>
+  </data>
+  <data name="saveToolStripButton.Image" type="System.Drawing.Bitmap, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+    <value>
+        iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8
+        YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAABhSURBVDhPY2CgBvj27dt/UvDXr1/no9gL0uzk5ATHH95/
+        /A/DMHEQH8Rua2sDW4ZiCCkGIBsCdwWpBoAMAekhygBs3qG9AcgBiouN1wujBiBSJL6woH4gkpKZYGqp
+        kZEZAKE2+JF3Mxj4AAAAAElFTkSuQmCC
+</value>
+  </data>
+  <data name="printToolStripButton.Image" type="System.Drawing.Bitmap, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+    <value>
+        iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8
+        YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAABnSURBVDhPY2CgFvj27dt/UjCGvSDNTk5ORGGQWpwGEHIF
+        yBLqGoBsI8x0fK5AV8NAit/RwwjsFZgB6DQxAYpiADEa8LpgcBmAKxZweoHYqMQWzSgpkpgoxZoKYaYQ
+        SsYweWplYLA5AHEZITuqd040AAAAAElFTkSuQmCC
 </value>
   </data>
   <metadata name="imageList1.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
