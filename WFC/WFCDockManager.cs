@@ -94,6 +94,9 @@ namespace DrSounds.WFC
 
         public IReadOnlyList<WFCBarEntry> Entries => entries;
 
+        /// <summary>Gets or sets the dockable panes, which are saved and listed with the bars.</summary>
+        public WFCPaneManager? Panes { get; set; }
+
         public bool AllowCustomization { get; set; } = true;
 
         public bool Locked
@@ -193,6 +196,7 @@ namespace DrSounds.WFC
         {
             foreach (WFCBarEntry entry in entries.Where(entry => entry.Band.Visible))
                 entry.Band.MiniFrame?.ShowBar(true);
+            Panes?.FrameShown();
         }
 
         private WFCReBarBand Dock(WFCBarEntry entry, DockStyle side)
@@ -554,6 +558,12 @@ namespace DrSounds.WFC
             }
             if (entries.Count > 0)
                 items.Add(new ToolStripSeparator());
+            // As in the MFC menu of toolbars and docking windows.
+            if (Panes is { Panes.Count: > 0 } panes)
+            {
+                panes.AddMenuItems(items);
+                items.Add(new ToolStripSeparator());
+            }
             ToolStripMenuItem lockItem = new("Lock the Toolbars") { Checked = Locked };
             lockItem.Click += (_, _) => Locked = !Locked;
             items.Add(lockItem);
@@ -818,6 +828,7 @@ namespace DrSounds.WFC
         {
             foreach (WFCBarEntry entry in entries)
                 RecordDefaults(entry);
+            Panes?.RecordDefaults();
             defaultState = Capture();
             foreach (WFCBarEntry entry in entries)
                 entry.DefaultPlacement = defaultState.Bars.Find(bar => bar.Name == entry.Name);
@@ -845,6 +856,11 @@ namespace DrSounds.WFC
             state.Bars = state.Bars.Where(bar => bar is { Name.Length: > 0 }).DistinctBy(bar => bar.Name).ToList();
             savedState = state;
             Apply(state);
+            if (Panes is { } panes)
+            {
+                panes.Loaded(state);
+                panes.Apply(state);
+            }
             return true;
         }
 
@@ -858,6 +874,11 @@ namespace DrSounds.WFC
             if (savedState is not null)
                 state.Bars.AddRange(savedState.Bars.Where(saved =>
                     saved.UserTitle is null && !state.Bars.Exists(bar => bar.Name == saved.Name)));
+            if (Panes is { } panes)
+            {
+                panes.Capture(state);
+                panes.KeepSaved(state);
+            }
             path = Path.GetFullPath(path);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             string temporaryPath = $"{path}.{Environment.ProcessId}.tmp";
@@ -975,7 +996,7 @@ namespace DrSounds.WFC
         }
 
         /// <summary>Moves a saved position into view, because its screen may no longer be connected.</summary>
-        private static Point KeepOnScreen(Point location)
+        internal static Point KeepOnScreen(Point location)
         {
             Rectangle area = Screen.FromPoint(location)!.WorkingArea;
             if (area.IntersectsWith(new Rectangle(location.X + 40, location.Y, 40, 20)))
@@ -990,6 +1011,7 @@ namespace DrSounds.WFC
         {
             Application.RemoveMessageFilter(this);
             dialog?.Dispose();
+            Panes?.Dispose();
             foreach (WFCBarEntry entry in entries)
             {
                 foreach (WFCCommandDefinition definition in entry.Definitions.Values)

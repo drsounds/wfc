@@ -75,9 +75,9 @@ namespace DrSounds.WFC
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool IsClipboardFormatAvailable(uint format);
 
-        private static bool ClipboardHasText => IsClipboardFormatAvailable(CF_UNICODETEXT);
+        internal static bool ClipboardHasText => IsClipboardFormatAvailable(CF_UNICODETEXT);
 #else
-        private static bool ClipboardHasText => Clipboard.ContainsText();
+        internal static bool ClipboardHasText => Clipboard.ContainsText();
 #endif
 
         private TextBoxBase? FocusedTextBox

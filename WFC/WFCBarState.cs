@@ -14,6 +14,50 @@ namespace DrSounds.WFC
 
         /// <summary>The bars in the order of the bands of their rebars.</summary>
         public List<WFCBarState> Bars { get; set; } = new();
+
+        /// <summary>The groups of dockable panes in the order of their sides, then the floating ones; null in older files.</summary>
+        public List<WFCPaneGroupState>? PaneGroups { get; set; }
+
+        /// <summary>The thickness of the panes at each side of the frame.</summary>
+        public List<WFCPaneSiteState>? PaneSites { get; set; }
+    }
+
+    /// <summary>The saved place of panes that share tabs. Lengths do not depend on the resolution of the screen.</summary>
+    internal sealed class WFCPaneGroupState
+    {
+        public List<WFCPaneState> Panes { get; set; } = new();
+
+        /// <summary>The name of the pane whose tab is selected.</summary>
+        public string? Active { get; set; }
+
+        /// <summary>The side where the group is docked, or where it returns to if it floats.</summary>
+        public DockStyle Side { get; set; } = DockStyle.Left;
+
+        public bool Floating { get; set; }
+        public bool AutoHide { get; set; }
+
+        /// <summary>The length along the side, which is a weight among the groups of the side.</summary>
+        public int Length { get; set; }
+
+        public int AutoHideSize { get; set; }
+        public int FloatX { get; set; }
+        public int FloatY { get; set; }
+        public int FloatWidth { get; set; }
+        public int FloatHeight { get; set; }
+    }
+
+    /// <summary>One pane of a <see cref="WFCPaneGroupState"/>.</summary>
+    internal sealed class WFCPaneState
+    {
+        public string Name { get; set; } = string.Empty;
+        public bool Visible { get; set; } = true;
+    }
+
+    /// <summary>The thickness of the panes at a side of the frame.</summary>
+    internal sealed class WFCPaneSiteState
+    {
+        public DockStyle Side { get; set; }
+        public int Thickness { get; set; }
     }
 
     /// <summary>The saved position and buttons of one bar. Lengths do not depend on the resolution of the screen.</summary>

@@ -71,7 +71,7 @@ namespace is `DrSounds.WFC`.
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="DrSounds.WFC" Version="0.2.12" />
+    <PackageReference Include="DrSounds.WFC" Version="0.2.13" />
   </ItemGroup>
 </Project>
 ```
@@ -83,7 +83,7 @@ the command line, file types, `WFCStatusBar`, `MenuFactory`, `AddAccelerator`,
 `NewWindow`, and Print Setup. Version 0.2.11 adds `ArchiveFormat`, `SerializeObject`,
 `PrefixTitle`, `Flat`, and `WFCCommand.ViewToolBar`. Version 0.2.12 adds a
 preview for macOS and Linux, for applications that target `net10.0`; see the
-README. A `net10.0-windows` application only runs on Windows. To compile it on
+README. Version 0.2.13 adds dockable panes with `WFCDockablePane`. A `net10.0-windows` application only runs on Windows. To compile it on
 Linux or macOS, pass `-p:EnableWindowsTargeting=true`.
 
 ### 3. Port in this order
@@ -172,7 +172,8 @@ Each step builds, and can be checked before the next one:
 | `ID_...` in a `STRINGTABLE`, `GetMessageString` | `SetMessageString(id, "Description\nTooltip")` of the frame, or override `GetMessageString`. `AFX_IDS_IDLEMESSAGE` is `IdleMessage` |
 | `SetMessageText` | The same method of `WFCFrame` |
 | `ID_VIEW_STATUS_BAR` | `WFCCommand.ViewStatusBar` |
-| `ID_VIEW_TOOLBAR` | `WFCCommand.ViewToolBar`. `WFCCommand.ViewToolBars` is a submenu with all toolbars instead |
+| `ID_VIEW_TOOLBAR` | `WFCCommand.ViewToolBar`. `WFCCommand.ViewToolBars` is a submenu with all toolbars and panes instead |
+| `CDockablePane`, `DockPane`, `AttachToTabWnd`, `DockToWindow` | `WFCDockablePane`, `DockPane`, `AttachPane`, `DockPaneAfter`. The panes have a [table of their own](../README.md#6-add-dockable-panes) |
 
 As in MFC, an item is disabled while nothing on the route handles its command,
 an update handler that only calls `SetCheck` leaves the item enabled, and a
@@ -695,7 +696,7 @@ For text, XML, and other formats that do not use `CArchive`, read or write
 
 ## Where WFC does less than MFC
 
-This describes version 0.2.12. Check the source before you work around something,
+This describes version 0.2.13. Check the source before you work around something,
 because it may have been added since. If the application needs a feature that is
 missing here, tell the user, and suggest adding it to WFC instead of copying
 large parts of `WFCFrame`.
@@ -712,7 +713,8 @@ large parts of `WFCFrame`.
 | The route has no document template and no child frame. In a view with several panes, WFC does not know which one is active | Override `OnCmdMsg` |
 | Ctrl+Z, Y, X, C, V, and P go to the active view first, even if a text box in it or in a toolbar has the focus | Use `WFCFormView`, which passes them to its focused text box, or implement `Can...` and the edit methods |
 | `WFCScrollView` has no mapping modes, and scrolls in pixels | Use `Graphics.PageUnit` and transforms in `OnDraw` |
-| No dockable panes or ribbon | `DockControlBar` accepts any control, but gives it a fixed height |
+| No ribbon | Use a `MenuStrip` and toolbars |
+| Panes dock one after another at a side, not in nested rows and columns, and have no docking markers or tabbed documents | Dock them with `DockPaneAfter` and `AttachPane` |
 | `ProfileDirectory` stores toolbars only | Use the registry or your own file for settings |
 | No OLE documents, OLE containers, ODBC, or DAO classes | Ask the user what should replace them |
 

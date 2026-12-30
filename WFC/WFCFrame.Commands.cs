@@ -25,11 +25,13 @@ namespace DrSounds.WFC
 
         /// <summary>
         /// Offers a command to the active view, its document, this frame, and the application, in this order, like the
-        /// MFC <c>CFrameWnd::OnCmdMsg</c> method. The first handler ends the route.
+        /// MFC <c>CFrameWnd::OnCmdMsg</c> method. While a <see cref="WFCDockablePane"/> has the focus, it is offered the
+        /// command first. The first handler ends the route.
         /// </summary>
         /// <param name="message">The command, or a question about it.</param>
         /// <returns>Whether the message was handled.</returns>
         public virtual bool OnCmdMsg(WFCCommandMessage message) =>
+            paneManager?.FocusedPane?.OnCmdMsg(message) == true ||
             ActiveView?.OnCmdMsg(message) == true || CommandMap.Dispatch(message) || App?.OnCmdMsg(message) == true;
 
         /// <summary>
@@ -354,7 +356,7 @@ namespace DrSounds.WFC
                 }
             }
             // A form can contain controls with shortcuts of their own, such as Ctrl+C in a grid.
-            return (isAccelerator || items.Length > 0) && ActiveView is not WFCFormView;
+            return (isAccelerator || items.Length > 0) && ActiveView is not WFCFormView && paneManager.FocusedPane is null;
         }
 
         private void BindStandardCommands()

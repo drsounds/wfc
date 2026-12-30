@@ -67,6 +67,7 @@ Microsoft, Windows, and MFC are trademarks of Microsoft.
 - ✅ 🎨 Menus and toolbars in the Windows Forms designer, with a command for each item
 - ✅ 📝 Form views, scroll views, and dialogs with data exchange (`CFormView`, `CScrollView`, `CDialog`)
 - ✅ 🧰 Customizable rebars and toolbars that dock, float, and remember their layout (`CReBar`, `CToolBar`)
+- ✅ 📌 Dockable panes with tabs, floating windows, and auto hide (`CDockablePane`)
 - ✅ 🎛️ Command routing with enums, for menus, toolbars, and shortcuts (`ON_COMMAND`, `ON_UPDATE_COMMAND_UI`)
 - ✅ 💾 Binary serialization for loading and saving documents, also in the file format of MFC (`CArchive`)
 - ✅ 🖨️ Print, Print Preview, and Print Setup
@@ -82,7 +83,6 @@ Microsoft, Windows, and MFC are trademarks of Microsoft.
 
 **Later**
 
-- 💡 📌 Dockable panes (`CDockablePane`)
 - 💡 🎀 Ribbon (`CMFCRibbonBar`)
 - 💡 🎀 Linux and macOS support through LibreForms, a cross-platform WinForms fork or Mono's WinForms implementation
 - 💡 🎀 Multi GUI backends, abstract the framework to allow for different GUI toolkits, such as Avalonia or Uno Platform and event TUI backends for console applications.
@@ -137,6 +137,7 @@ What is different there:
 - `RegisterShellFileTypes` does nothing. Declare document types in the
   application bundle or the `.desktop` file.
 - A floating toolbar docks when you drag its grip, not its caption.
+- A floating pane docks when you drag the caption inside its window.
 - Print Setup is a dialog of Majorsilence.Forms.
 - The menu bar is in the window, also on macOS.
 - A command line argument with a slash can be a path, so prefer `-p` to `/p`.
@@ -610,6 +611,68 @@ To support this, note the following:
 Outside a `WFCFrame`, add a `WFCReBar` to any form and call `AddBar`. Its bands
 can be moved within the rebar, but do not float and are not saved. `DockTo`
 docks a toolbar in a standard `ToolStripContainer` instead.
+
+### 6. Add dockable panes
+
+A dockable pane is a window with a caption at a side of the frame, such as an
+output window or a list of files. Derive from `WFCDockablePane`, which is a
+`UserControl`, and design its controls, or add controls to an instance:
+
+```csharp
+public class OutputPane : WFCDockablePane
+{
+    public OutputPane()
+    {
+        Name = "Output";   // Identifies the pane in the saved layout.
+        Text = "Output";   // The caption and the tab.
+        Height = 140;      // The thickness of the bottom side.
+        Controls.Add(new ListBox { Dock = DockStyle.Fill });
+    }
+}
+```
+
+Dock it in the constructor of the frame, as `CMainFrame::OnCreate` does in MFC:
+
+```csharp
+DockPane(output, DockStyle.Bottom);
+DockPane(fileView, DockStyle.Left);
+DockPaneAfter(classView, fileView);   // Below the file view.
+AttachPane(properties, classView);    // In a tab next to the class view.
+```
+
+You can also place panes on the frame in the designer. They dock at the side of
+their `Dock` property when the frame loads. The left and right sides span the
+height of the frame, and toolbars stay outside the panes.
+
+| MFC | WFC |
+| --- | --- |
+| `CDockablePane` | `WFCDockablePane` |
+| `CFrameWndEx::DockPane`, `ShowPane` | `WFCFrame.DockPane`, `ShowPane`, or `ShowPane` of the pane |
+| `CDockablePane::DockToWindow` | `WFCFrame.DockPaneAfter` |
+| `CDockablePane::AttachToTabWnd`, `CTabbedPane` | `WFCFrame.AttachPane`, `TabbedPanes` |
+| `CBasePane::FloatPane` | `WFCFrame.FloatPane` |
+| `SetAutoHideMode`, `IsAutoHideMode` | `SetAutoHideMode`, `IsAutoHidden` |
+| `EnableDocking(CBRS_ALIGN_ANY)` | `AllowedSides`, `CanFloat`, `CanClose`, `CanAutoHide` |
+| `OnPressCloseButton` | the same virtual method |
+| `ID_VIEW_OUTPUTWND` and `OnViewOutputWindow` | a command whose handler calls `ShowPane(!IsPaneVisible, true)` |
+
+Users can do the following without any code in the application:
+
+- Drag the caption to float a pane, to dock it at another side, or onto the
+  caption or tabs of another pane to combine them in tabs. Drag a tab to take
+  one pane out of its tabs. A blue area shows where the pane goes. Hold Ctrl to
+  prevent docking, and press Esc to cancel.
+- Double-click the caption to float a docked pane, or to dock a floating one
+  where it was.
+- Drag the edge of a side, or the divider between two panes, to resize them.
+- Click the pin to let a pane hide at the side of the frame. Point at its tab
+  there to open it over the documents.
+- Close a pane with its close button, and show it again from **View > Toolbars**
+  or by right-clicking a toolbar. Right-click a caption for more commands.
+
+The layout of the panes is saved with the toolbars. While the focus is in a
+pane, the pane comes first on the command route: handle commands with its
+`CommandMap`, and Cut, Copy, Paste, and Undo act on its focused text box.
 
 ## Build and release the NuGet package
 
