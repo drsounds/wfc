@@ -27,7 +27,10 @@ namespace DrSounds.WFC
                 string path = Environment.ProcessPath ?? Application.ExecutablePath;
                 byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(path.ToUpperInvariant()));
                 using System.Diagnostics.Process process = System.Diagnostics.Process.GetCurrentProcess();
-                return $"DrSounds.WFC.{Convert.ToHexString(hash, 0, 16)}.{process.SessionId}";
+                // On macOS and Linux, the pipe is a file, and macOS allows only 103 characters with its long temporary folder.
+                return OperatingSystem.IsWindows()
+                    ? $"DrSounds.WFC.{Convert.ToHexString(hash, 0, 16)}.{process.SessionId}"
+                    : $"WFC.{Convert.ToHexString(hash, 0, 8)}.{process.SessionId}";
             }
         }
 
