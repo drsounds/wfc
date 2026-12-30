@@ -78,6 +78,8 @@ Microsoft, Windows, and MFC are trademarks of Microsoft.
 
 - 💡 📌 Dockable panes (`CDockablePane`)
 - 💡 🎀 Ribbon (`CMFCRibbonBar`)
+- 💡 🎀 Linux and macOS support through LibreForms, a cross-platform WinForms fork or Mono's WinForms implementation
+- 💡 🎀 Multi GUI backends, abstract the framework to allow for different GUI toolkits, such as Avalonia or Uno Platform and event TUI backends for console applications.
 
 Is something missing that your MFC application needs?
 [Open an issue](https://github.com/drsounds/wfc/issues).
