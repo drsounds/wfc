@@ -31,6 +31,39 @@ namespace DrSounds.WFC
             base.SetVisibleCore(visible);
         }
 
+#if WINDOWS
+        /// <summary>Whether a visual manager has replaced the system look, which is the default of a status bar.</summary>
+        private bool usesManagerRenderer;
+
+        /// <inheritdoc/>
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            ApplyVisualManager();
+        }
+#endif
+
+        /// <summary>Uses the renderer of the visual manager, unless the application has chosen another one.</summary>
+        internal void ApplyVisualManager()
+        {
+#if WINDOWS
+            bool themed = WFCVisualManager.Current.Renderer is not null;
+            if (themed && RenderMode == ToolStripRenderMode.System)
+            {
+                RenderMode = ToolStripRenderMode.ManagerRenderMode;
+                usesManagerRenderer = true;
+            }
+            else if (!themed && usesManagerRenderer)
+            {
+                if (RenderMode == ToolStripRenderMode.ManagerRenderMode)
+                    RenderMode = ToolStripRenderMode.System;
+                usesManagerRenderer = false;
+            }
+#else
+            WFCVisualManager.ApplyColors(this);
+#endif
+        }
+
         /// <summary>Replaces all panes, like <c>CStatusBar::SetIndicators</c>.</summary>
         /// <param name="indicators">
         /// The command of each pane, or null for a pane without a command (<c>ID_SEPARATOR</c>). The first pane normally is
@@ -80,6 +113,7 @@ namespace DrSounds.WFC
         {
             base.OnParentChanged(e);
             // Majorsilence.Forms does not tell a form when it gets or loses a control.
+            ApplyVisualManager();
             WFCFrame? previous = frame;
             frame = FindForm() as WFCFrame;
             if (frame == previous)

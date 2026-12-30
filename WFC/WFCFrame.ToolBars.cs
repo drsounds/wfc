@@ -145,6 +145,10 @@ namespace DrSounds.WFC
             }
             InitializeTemplateMenus();
             dockManager.Initialize(DesignMode ? null : BarStatePath);
+#if !WINDOWS
+            if (base.MainMenuStrip is { } menu)
+                WFCVisualManager.ApplyColors(menu);
+#endif
         }
 
         /// <inheritdoc/>
