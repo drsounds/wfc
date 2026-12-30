@@ -57,7 +57,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # macos-latest is left out for now, because GitHub often has no free machine.
+        os: [ubuntu-latest]
     runs-on: ${{ matrix.os }}
     env:
       AVALONIA_TELEMETRY_OPTOUT: 1
