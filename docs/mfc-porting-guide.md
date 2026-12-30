@@ -71,7 +71,7 @@ namespace is `DrSounds.WFC`.
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="DrSounds.WFC" Version="0.3.0" />
+    <PackageReference Include="DrSounds.WFC" Version="0.2.8" />
   </ItemGroup>
 </Project>
 ```
@@ -886,7 +886,7 @@ The same template works for text, XML, and other formats that do not use
 
 ## Where WFC does less than MFC
 
-This describes version 0.3.0. `NewDocument`,
+This describes version 0.2.8. `NewDocument`,
 `OpenDocument`, `CloseDocument`, and the question about unsaved changes with
 tabs are not in version 0.2.0. Check the source before you work around something,
 because it may have been added since. If the application needs a feature that is
