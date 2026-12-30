@@ -230,3 +230,7 @@ also be run manually from the default branch.
 ## License
 
 WFC is available under the [MIT License](https://github.com/drsounds/wfc/blob/HEAD/LICENSE.txt).
+
+The toolbar icons come from the Microsoft Visual Studio 2012 Image Library and
+are not covered by the MIT License. See the
+[third-party notices](https://github.com/drsounds/wfc/blob/HEAD/THIRD-PARTY-NOTICES.md).
