@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Drawing.Printing;
 using System.Text;
 
-namespace WFC.Example
+namespace DrSounds.WFC.Example
 {
     public class ExampleView : WFCView
     {

@@ -8,7 +8,7 @@ using System.Drawing.Printing;
 using System.Text;
 using System.Windows.Forms;
 
-namespace WFC
+namespace DrSounds.WFC
 {
     /// <summary>A Windows Forms control that displays and edits a document.</summary>
     public partial class WFCView : UserControl

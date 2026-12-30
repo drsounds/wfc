@@ -1,4 +1,4 @@
-namespace WFC.Example
+namespace DrSounds.WFC.Example
 {
     internal static class Program
     {

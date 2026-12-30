@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Text;
 
-namespace WFC
+namespace DrSounds.WFC
 {
     /// <summary>A template that allows multiple documents of the same type in the frame.</summary>
     /// <typeparam name="D">The document type.</typeparam>

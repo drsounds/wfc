@@ -1,4 +1,4 @@
-﻿namespace WFC
+﻿namespace DrSounds.WFC
 {
     /// <summary>Represents document state shared by one or more views.</summary>
     public abstract class WFCDocument

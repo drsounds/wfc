@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Drawing.Printing;
 
-namespace WFC
+namespace DrSounds.WFC
 {
     /// <summary>Hosts document views in tabs or MDI child windows and provides document file commands.</summary>
     public partial class WFCFrame : Form

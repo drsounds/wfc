@@ -1,4 +1,4 @@
-﻿namespace WFC
+﻿namespace DrSounds.WFC
 {
     /// <summary>Registers document templates and starts the application's frame.</summary>
     public abstract class WFCApp

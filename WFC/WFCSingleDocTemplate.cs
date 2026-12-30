@@ -1,4 +1,4 @@
-﻿namespace WFC
+﻿namespace DrSounds.WFC
 {
     /// <summary>A template that allows one document per template in the frame.</summary>
     /// <typeparam name="D">The document type.</typeparam>

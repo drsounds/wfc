@@ -1,4 +1,4 @@
-﻿namespace WFC
+﻿namespace DrSounds.WFC
 {
     /// <summary>Displays registered document templates for the user to select.</summary>
     public partial class CreateNew : Form

@@ -1,4 +1,4 @@
-﻿namespace WFC
+﻿namespace DrSounds.WFC
 {
     partial class WFCFrame
     {

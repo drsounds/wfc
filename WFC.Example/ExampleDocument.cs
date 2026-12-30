@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Text;
 
-namespace WFC.Example
+namespace DrSounds.WFC.Example
 {
     public class ExampleDocument : WFCDocument
     {
