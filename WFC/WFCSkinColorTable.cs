@@ -38,6 +38,8 @@ namespace DrSounds.WFC
         public override Color StatusStripGradientBegin => Window(theme.StatusStripGradientBegin);
         public override Color StatusStripGradientEnd => Window(theme.StatusStripGradientEnd);
         public override Color PaneBackground => Window(theme.PaneBackground);
+        public override Color FrameGradientBegin => Window(theme.FrameGradientBegin);
+        public override Color FrameGradientEnd => Window(theme.FrameGradientEnd);
         public override Color GripDark => WindowLine(theme.GripDark);
         public override Color GripLight => WindowLine(theme.GripLight);
         public override Color StatusStripBorder => WindowLine(theme.StatusStripBorder);
@@ -101,6 +103,12 @@ namespace DrSounds.WFC
             theme.AutoHideTab == theme.PaneBackground ? PaneBackground : Bar(theme.AutoHideTab);
         public override Color MenuStripText =>
             TintText(theme.MenuStripText, MenuStripGradientBegin, MenuStripGradientEnd);
+        public override Color FrameText => TintText(theme.FrameText, FrameGradientBegin, FrameGradientEnd);
+        // The default mixes the colors above, which stay visible with any tint.
+        public override Color InactiveFrameText => skin.Tint.IsEmpty ? theme.InactiveFrameText : base.InactiveFrameText;
+        public override Color FrameBorder => skin.Tint.IsEmpty ? theme.FrameBorder : base.FrameBorder;
+        public override Color InactiveFrameBorder =>
+            skin.Tint.IsEmpty ? theme.InactiveFrameBorder : base.InactiveFrameBorder;
         public override Color MenuStripSelectedText =>
             AccentText(theme.MenuStripSelectedText, MenuItemSelectedGradientBegin, MenuItemSelected, MenuItemSelectedGradientEnd);
         public override Color MenuText =>
@@ -131,6 +139,7 @@ namespace DrSounds.WFC
 
         public override bool GlossyButtons => theme.GlossyButtons;
         public override bool RoundedButtons => theme.RoundedButtons;
+        public override int FrameCornerRadius => theme.FrameCornerRadius;
 
         #region Roles
 

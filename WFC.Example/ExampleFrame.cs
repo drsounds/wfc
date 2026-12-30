@@ -54,7 +54,12 @@ namespace DrSounds.WFC.Example
             AddMenuCommand(menu, ExampleCommand.ThemeOffice2010Blue, "Office 2010 (Blue)");
             AddMenuCommand(menu, ExampleCommand.ThemeOffice2010Black, "Office 2010 (Black)");
             menu.DropDownItems.Add(new ToolStripSeparator());
+            AddMenuCommand(menu, ExampleCommand.ThemedFrame, "&Title Bar and Borders");
             AddMenuCommand(menu, WFCCommand.ViewSkin, "&Colors...");
+            // As in Office and Visual Studio, the theme also colors the frame of the window.
+            CommandMap.OnCommand(ExampleCommand.ThemedFrame, () => UseThemedFrame = !UseThemedFrame);
+            CommandMap.OnUpdateCommandUI(ExampleCommand.ThemedFrame, cmdUI => cmdUI.SetCheck(UseThemedFrame));
+            SetMessageString(ExampleCommand.ThemedFrame, "Extend the theme to the title bar and the borders of the window");
 
             CommandMap.OnCommandRange(ExampleCommand.ThemeDefault, ExampleCommand.ThemeOffice2010Black, ChangeTheme);
             CommandMap.OnUpdateCommandUIRange(ExampleCommand.ThemeDefault, ExampleCommand.ThemeOffice2010Black,

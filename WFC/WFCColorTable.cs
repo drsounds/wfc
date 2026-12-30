@@ -101,6 +101,31 @@ namespace DrSounds.WFC
 
         /// <summary>Gets the color of that tab while its pane is open.</summary>
         public virtual Color AutoHideTabSelected => SystemColors.ControlLightLight;
+
+        /// <summary>
+        /// Gets the color of the title bar and the borders of a frame with <see cref="WFCFrame.UseThemedFrame"/> at the left.
+        /// The default is that of the menu bar.
+        /// </summary>
+        public virtual Color FrameGradientBegin => MenuStripGradientBegin;
+
+        /// <summary>Gets the color of the title bar and the borders of such a frame at the right.</summary>
+        public virtual Color FrameGradientEnd => MenuStripGradientEnd;
+
+        /// <summary>Gets the color of the text and the buttons in the title bar of such a frame.</summary>
+        public virtual Color FrameText => MenuStripText;
+
+        /// <summary>Gets the color of the text in the title bar while another window is active.</summary>
+        public virtual Color InactiveFrameText =>
+            WFCDrawing.Mix(FrameText, WFCDrawing.Mix(FrameGradientBegin, FrameGradientEnd));
+
+        /// <summary>Gets the color of the line around such a frame.</summary>
+        public virtual Color FrameBorder => WFCDrawing.Mix(FrameText, FrameGradientEnd);
+
+        /// <summary>Gets the color of the line around such a frame while another window is active.</summary>
+        public virtual Color InactiveFrameBorder => WFCDrawing.Mix(FrameBorder, FrameGradientEnd);
+
+        /// <summary>Gets the radius of the corners of such a frame, in pixels at 96 DPI, or 0 for square corners.</summary>
+        public virtual int FrameCornerRadius => 8;
     }
 
     /// <summary>Up to three colors from the top to the bottom, or from the left to the right.</summary>

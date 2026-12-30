@@ -71,6 +71,7 @@ Microsoft, Windows, and MFC are trademarks of Microsoft.
 - ✅ 🎞️ Animations with transitions and keyframes (`CAnimationController`, `CKeyFrame`)
 - ✅ 🖌️ Themes for menus, toolbars, and panes in the look of Office, Visual Studio, and Windows (`CMFCVisualManager`)
 - ✅ 🎨 Skins: the user chooses a tint and an accent for any theme
+- ✅ 🖼️ Title bar and window borders in the colors of the theme, with rounded corners, as in Office and Visual Studio
 - ✅ 🌫️ Menus that fade in and out, as in Office (`CMFCPopupMenu::SetAnimationType`)
 - ✅ 🎛️ Command routing with enums, for menus, toolbars, and shortcuts (`ON_COMMAND`, `ON_UPDATE_COMMAND_UI`)
 - ✅ 💾 Binary serialization for loading and saving documents, also in the file format of MFC (`CArchive`)
@@ -146,6 +147,7 @@ What is different there:
 - Print Setup is a dialog of Majorsilence.Forms.
 - Themes do not change the selected item in the menu bar, check marks, and
   separators.
+- `UseThemedFrame` only changes colors, and only if Majorsilence.Forms draws the title bar.
 - The menu bar is in the window, also on macOS.
 - Menus do not fade in and out.
 - A command line argument with a slash can be a path, so prefer `-p` to `/p`.
@@ -708,8 +710,8 @@ WFCVisualManager.SetDefaultManager(null);   // The default look of Windows Forms
 Try them in the **View > Theme** menu of the example. WFC does not save the choice of the user.
 
 Ordinary `MenuStrip`, `ToolStrip`, and `ContextMenuStrip` controls get the theme too, unless you
-have set their `RenderMode` or `Renderer`. Document tabs, title bars, and the controls in views
-and dialogs keep the look of Windows. While Windows has a high-contrast theme, the default look
+have set their `RenderMode` or `Renderer`. Document tabs, the title bars of other windows, and the
+controls in views and dialogs keep the look of Windows. While Windows has a high-contrast theme, the default look
 is used.
 
 For a theme of your own, override the colors that you want to change:
@@ -749,6 +751,28 @@ WFCVisualManager.SetSkin(null);
 The Colors dialog previews the colors in the application, and saves them in the `ProfileDirectory`. They
 are used again when the application starts, instead of those from code. Text turns black or white where it
 would not be readable, and toolbars stay light enough for their images.
+
+#### Title bar and borders
+
+![The example with a title bar and borders in the colors of four themes](https://raw.githubusercontent.com/drsounds/wfc/HEAD/docs/themed-frame.png)
+
+As in Office and Visual Studio, the colors of the theme can extend to the title bar and the borders of
+the frame, with rounded corners and an outer line. This is off by default. Set it in the constructor of
+the frame, in the designer, or at any time later:
+
+```csharp
+UseThemedFrame = true;
+```
+
+The frame follows the theme and the skin. The size of the client area does not change, and the corners are
+square while the window is maximized. Themes without colors of their own (`WFCVisualManager` and
+`WFCVisualManagerWindows` without a skin) keep the title bar of Windows, and so does high contrast.
+Windows draws no shadow around a themed frame. MDI child windows, floating toolbars and panes, and dialogs
+keep the title bar of Windows.
+
+In a theme of your own, override `FrameGradientBegin`, `FrameGradientEnd`, `FrameText`, `FrameBorder`, or
+`FrameCornerRadius` of `WFCColorTable`; the default colors are those of the menu bar. In the example,
+choose **View > Theme > Title Bar and Borders**.
 
 #### Menu animation
 
