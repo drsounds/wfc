@@ -23,6 +23,13 @@ namespace DrSounds.WFC.Example
                 Description = "A document that is edited in a form view",
                 FileExtension = ".contact"
             });
+            AddDocTemplate(new WFCMultiDocTemplate<AnimationDocument, AnimationView>
+            {
+                Icon = SystemIcons.Application,
+                Title = "Animation",
+                Description = "A rectangle that is animated with keyframes",
+                FileExtension = ".animation"
+            });
 
             // Opens the file on the command line, or creates a document.
             EnableShellOpen();
