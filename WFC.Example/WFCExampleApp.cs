@@ -1,9 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Text;
-using WFC;
+using DrSounds.WFC;
 
-namespace WFC.Example
+namespace DrSounds.WFC.Example
 {
     public class WFCExampleApp : WFCApp
     {

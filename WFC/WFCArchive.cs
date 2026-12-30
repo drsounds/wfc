@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace WFC
+namespace DrSounds.WFC
 {
     /// <summary>Specifies whether an archive reads or writes values.</summary>
     public enum WFCArchiveMode

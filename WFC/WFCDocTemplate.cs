@@ -1,4 +1,4 @@
-namespace WFC
+namespace DrSounds.WFC
 {
     /// <summary>Describes a document type and creates, opens, and saves its documents and views.</summary>
     public abstract class WFCDocTemplate

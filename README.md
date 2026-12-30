@@ -44,7 +44,7 @@ enabled in the example project. The complete working version is in
 ### 1. Define and serialize the document
 
 ```csharp
-using WFC;
+using DrSounds.WFC;
 
 public class TextDocument : WFCDocument
 {
@@ -69,7 +69,7 @@ files (for example, by storing a format version).
 ### 2. Add a view
 
 ```csharp
-using WFC;
+using DrSounds.WFC;
 
 public class TextView : WFCView
 {
@@ -142,7 +142,7 @@ same rendering implementation. See `ExampleView` for an implementation.
 ### 3. Register the template and start the application
 
 ```csharp
-using WFC;
+using DrSounds.WFC;
 
 public class TextApp : WFCApp
 {
