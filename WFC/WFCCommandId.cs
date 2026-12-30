@@ -63,6 +63,8 @@ namespace DrSounds.WFC
 
         /// <summary>Lets the user manage plugins and change preferences. This command does not exist in MFC.</summary>
         public const int ToolsPreferences = 0xE8FE;
+        /// <summary>The user chooses the colors of the application.</summary>
+        public const int ViewSkin = 0xE8FD;
 
         private static readonly Dictionary<string, int> registered = new();
         private static readonly HashSet<int> registeredIds = new();

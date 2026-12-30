@@ -11,6 +11,17 @@ namespace DrSounds.WFC
         {
         }
 
+        /// <summary>
+        /// Opens the dialog where the user can choose a tint and an accent for the colors of the application. The choice is
+        /// saved in the user's <see cref="WFCApp.ProfileDirectory"/>, and used again when the application starts.
+        /// </summary>
+        /// <remarks><see cref="WFCCommand.ViewSkin"/> does the same.</remarks>
+        public void ShowSkinDialog()
+        {
+            using WFCSkinDialog dialog = new(App);
+            dialog.ShowDialog(this);
+        }
+
         internal void NotifyChangeVisualManager() => OnChangeVisualManager();
 
 #if WINDOWS

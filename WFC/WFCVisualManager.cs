@@ -26,7 +26,11 @@ namespace DrSounds.WFC
         private static ToolStripRenderer? installed;
         [ThreadStatic]
         private static ToolStripRenderer? replaced;
+        [ThreadStatic]
+        private static WFCSkin? skin;
 
+        /// <summary>The skin that the color table and the renderer were created for.</summary>
+        private WFCSkin? createdSkin;
         private WFCColorTable? colorTable;
         private ToolStripRenderer? renderer;
         private bool rendererCreated;
@@ -46,12 +50,44 @@ namespace DrSounds.WFC
         {
             instance = manager;
             Apply();
+            NotifyFrames();
+        }
+
+        private static void NotifyFrames()
+        {
             foreach (Form form in Application.OpenForms.Cast<Form>().ToArray())
             {
                 if (form is WFCFrame { InvokeRequired: false } frame)
                     frame.NotifyChangeVisualManager();
             }
         }
+
+        /// <summary>
+        /// Recolors the theme with a tint and an accent, and any theme that is set later. This does not exist in MFC.
+        /// </summary>
+        /// <param name="value">The colors, or null for those of the theme.</param>
+        /// <remarks>
+        /// <para><see cref="WFCFrame.ShowSkinDialog"/> lets the user choose the colors and saves them.</para>
+        /// <para>A theme with a renderer of its own in <see cref="CreateRenderer"/> gets the colors if the renderer uses
+        /// <see cref="ColorTable"/>. While Windows has a high-contrast theme, the skin is not used.</para>
+        /// </remarks>
+        public static void SetSkin(WFCSkin? value)
+        {
+            if (value is { IsEmpty: true })
+                value = null;
+            if (value == skin)
+                return;
+            skin = value;
+            Apply();
+            NotifyFrames();
+        }
+
+        /// <summary>Gets the tint and the accent of the application.</summary>
+        /// <returns>The skin, or null for the colors of the theme.</returns>
+        public static WFCSkin? GetSkin() => skin;
+
+        /// <summary>Gets the skin that is drawn, which is none with high contrast.</summary>
+        internal static WFCSkin? CurrentSkin => SystemInformation.HighContrast ? null : skin;
 
         /// <summary>Redraws all windows, like <c>CMFCVisualManager::RedrawAll</c>.</summary>
         public static void RedrawAll()
@@ -153,13 +189,34 @@ namespace DrSounds.WFC
 #endif
 
         /// <summary>Gets the colors of this look.</summary>
-        public WFCColorTable ColorTable => colorTable ??= CreateColorTable();
+        public WFCColorTable ColorTable
+        {
+            get
+            {
+                UpdateSkin();
+                return colorTable ??= createdSkin is null
+                    ? CreateColorTable()
+                    : new WFCSkinColorTable(CreateColorTable(), createdSkin);
+            }
+        }
+
+        /// <summary>Forgets the colors if the skin has changed.</summary>
+        private void UpdateSkin()
+        {
+            if (createdSkin == CurrentSkin)
+                return;
+            createdSkin = CurrentSkin;
+            colorTable = null;
+            renderer = null;
+            rendererCreated = false;
+        }
 
         /// <summary>Gets what draws menus, toolbars, and status bars, or null for the default of Windows Forms.</summary>
         public ToolStripRenderer? Renderer
         {
             get
             {
+                UpdateSkin();
                 if (!rendererCreated)
                 {
                     renderer = CreateRenderer();

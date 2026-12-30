@@ -50,6 +50,11 @@ namespace DrSounds.WFC
         /// <b>Tools</b> menu if the application uses plugins or aspects with preferences, and has no item for it.
         /// </summary>
         ToolsPreferences = WFCCommandId.ToolsPreferences,
+        /// <summary>
+        /// Lets the user choose a tint and an accent for the colors of the application. This command does not exist in MFC,
+        /// and the frame has no item for it.
+        /// </summary>
+        ViewSkin = WFCCommandId.ViewSkin,
         /// <summary>Shows or hides the status bar (<c>ID_VIEW_STATUS_BAR</c>).</summary>
         ViewStatusBar = WFCCommandId.ViewStatusBar,
         /// <summary>Opens another MDI window for the active document (<c>ID_WINDOW_NEW</c>).</summary>

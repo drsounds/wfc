@@ -186,6 +186,7 @@ namespace DrSounds.WFC
             WFCCommandId.EditRedo => "Redo the last undone action\nRedo",
             WFCCommandId.ViewToolBar => "Show or hide the toolbar\nToolbar",
             WFCCommandId.ViewToolBars => "Show, hide, or customize toolbars\nToolbars",
+            WFCCommandId.ViewSkin => "Choose the colors of the application\nColors",
             WFCCommandId.ViewStatusBar => "Show or hide the status bar\nStatus Bar",
             WFCCommandId.WindowNew => "Open another window for the active document\nNew Window",
             WFCCommandId.WindowArrangeIcons => "Arrange the icons at the bottom of the window\nArrange Icons",

@@ -53,6 +53,8 @@ namespace DrSounds.WFC.Example
             AddMenuCommand(menu, ExampleCommand.ThemeOffice2010, "Office 20&10");
             AddMenuCommand(menu, ExampleCommand.ThemeOffice2010Blue, "Office 2010 (Blue)");
             AddMenuCommand(menu, ExampleCommand.ThemeOffice2010Black, "Office 2010 (Black)");
+            menu.DropDownItems.Add(new ToolStripSeparator());
+            AddMenuCommand(menu, WFCCommand.ViewSkin, "&Colors...");
 
             CommandMap.OnCommandRange(ExampleCommand.ThemeDefault, ExampleCommand.ThemeOffice2010Black, ChangeTheme);
             CommandMap.OnUpdateCommandUIRange(ExampleCommand.ThemeDefault, ExampleCommand.ThemeOffice2010Black,
