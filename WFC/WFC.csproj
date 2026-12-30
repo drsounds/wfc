@@ -6,14 +6,14 @@
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
-    <PackageId>WindowsFormsClasses</PackageId>
+    <PackageId>WFC</PackageId>
     <Version>0.1.0</Version>
     <Authors>drsounds</Authors>
     <Description>A Windows Forms document/view library inspired by MFC.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageProjectUrl>https://github.com/drsounds/windows-forms-classes</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/drsounds/windows-forms-classes</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/drsounds/wfc</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/drsounds/wfc</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
   </PropertyGroup>
 

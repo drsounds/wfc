@@ -36,10 +36,10 @@ Copy, Paste, Print, and Print Preview.
 ## Tutorial: create a text document
 
 Create a Windows Forms project targeting `net10.0-windows` and install the
-`WindowsFormsClasses` NuGet package, or add a project reference to
+`WFC` NuGet package, or add a project reference to
 `WFC/WFC.csproj`. The following snippets use implicit usings, as
 enabled in the example project. The complete working version is in
-[WFC.Example](https://github.com/drsounds/windows-forms-classes/tree/HEAD/WFC.Example).
+[WFC.Example](https://github.com/drsounds/wfc/tree/HEAD/WFC.Example).
 
 ### 1. Define and serialize the document
 
@@ -196,14 +196,14 @@ dotnet pack WFC/WFC.csproj -c Release -o ./artifacts
 GitHub Actions builds the solution and uploads the package as a workflow
 artifact on pushes and pull requests. To publish to nuget.org, configure a
 [trusted publishing policy](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing)
-for repository owner `drsounds`, repository `windows-forms-classes`, and
-workflow file `ci.yml` (without an environment). Grant it permission to push
-the `WindowsFormsClasses` package. Set the GitHub Actions secret `NUGET_USER`
+for repository owner `drsounds`, repository `wfc`, workflow file `ci.yml`,
+and environment `production`. Grant it permission to push
+the `WFC` package. Set the GitHub Actions secret `NUGET_USER`
 to the nuget.org profile username that created the policy (not an email address).
-Then push a version tag such as `v0.1.0`. The tag without the `v` supplies the
-package and assembly version. Use a new version for each release; nuget.org
-does not allow overwriting a package. The old `NUGET_API_KEY` secret is no longer
-needed.
+Pushes to `main` publish the version specified in `WFC/WFC.csproj`. Increase
+that version for each release; nuget.org does not allow overwriting a package,
+and an already published version is skipped. The old `NUGET_API_KEY` secret is
+no longer needed.
 
 ## Build the API documentation
 
@@ -220,11 +220,11 @@ Open `_site/index.html` to browse the generated documentation. Run
 and builds this guide and the API reference; generated files are not tracked.
 
 The Documentation workflow builds the site on pull requests and publishes it
-to [GitHub Pages](https://drsounds.github.io/windows-forms-classes/) on pushes
-to the default branch. In the repository's **Settings > Pages**, set the source
-to **GitHub Actions**. The workflow can also be run manually from the default
-branch.
+to [GitHub Pages](https://drsounds.github.io/wfc/) on pushes to `main`. Rename
+the repository's default branch from `master` to `main` in GitHub settings, and
+in **Settings > Pages**, set the source to **GitHub Actions**. The workflow can
+also be run manually from the default branch.
 
 ## License
 
-WFC is available under the [MIT License](https://github.com/drsounds/windows-forms-classes/blob/HEAD/LICENSE.txt).
+WFC is available under the [MIT License](https://github.com/drsounds/wfc/blob/HEAD/LICENSE.txt).
