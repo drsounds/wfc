@@ -17,6 +17,8 @@ namespace DrSounds.WFC
         internal sealed class ButtonData
         {
             public int CommandId;
+            /// <summary>The command as an enum value, if the button was created with one.</summary>
+            public Enum? Command;
             public int ImageIndex = -1;
             public Image? Image;
             /// <summary>Identifies an item without a unique command in a saved toolbar layout.</summary>
@@ -90,6 +92,7 @@ namespace DrSounds.WFC
             buttons.Add(item, new ButtonData
             {
                 CommandId = button.CommandId,
+                Command = button.Command,
                 ImageIndex = button.ImageIndex,
                 Image = button.Image,
                 Style = button.Style,
@@ -133,6 +136,7 @@ namespace DrSounds.WFC
             buttons.TryGetValue(item, out ButtonData? data);
             return new WFCToolBarButton
             {
+                Command = data?.Command,
                 CommandId = data?.CommandId ?? 0,
                 ImageIndex = data?.ImageIndex ?? item.ImageIndex,
                 Image = data?.Image,
@@ -169,7 +173,20 @@ namespace DrSounds.WFC
         /// <param name="commandId">The command identifier.</param>
         public void SetCmdID(int index, int commandId)
         {
-            GetData(Items[index]).CommandId = commandId;
+            ButtonData data = GetData(Items[index]);
+            data.CommandId = commandId;
+            data.Command = null;
+        }
+
+        /// <summary>Sets the command of a button or of an item added to <see cref="ToolStrip.Items"/>.</summary>
+        /// <param name="index">The zero-based index of the button.</param>
+        /// <param name="command">The command, which is subject to the rule of <see cref="WFCToolBarButton.Command"/>.</param>
+        public void SetCmdID(int index, Enum command)
+        {
+            ArgumentNullException.ThrowIfNull(command);
+            ButtonData data = GetData(Items[index]);
+            data.CommandId = WFCCommandId.From(command);
+            data.Command = command;
         }
 
         /// <summary>Enables or disables a button.</summary>

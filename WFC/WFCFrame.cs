@@ -44,24 +44,9 @@ namespace DrSounds.WFC
             }
             ToolStripMenuItem close = new("Close") { ShortcutKeys = Keys.Control | Keys.F4 };
             fileToolStripMenuItem.DropDownItems.Insert(fileToolStripMenuItem.DropDownItems.IndexOf(openToolStripMenuItem) + 1, close);
-            close.Click += (_, _) => CloseActiveDocument();
             ToolStripMenuItem preview = new("Print Preview");
             fileToolStripMenuItem.DropDownItems.Insert(fileToolStripMenuItem.DropDownItems.IndexOf(printToolStripMenuItem) + 1, preview);
-            printToolStripMenuItem.Click += (_, _) => PrintActiveView(false);
-            preview.Click += (_, _) => PrintActiveView(true);
-            undoToolStripMenuItem.Click += (_, _) => ExecuteEdit(view => view.CanUndo, view => view.Undo());
-            readyToolStripMenuItem.Click += (_, _) => ExecuteEdit(view => view.CanRedo, view => view.Redo());
-            cutToolStripMenuItem.Click += (_, _) => ExecuteEdit(view => view.CanCut, view => view.Cut());
-            copyToolStripMenuItem.Click += (_, _) => ExecuteEdit(view => view.CanCopy, view => view.Copy());
-            pasteToolStripMenuItem1.Click += (_, _) => ExecuteEdit(view => view.CanPaste, view => view.Paste());
-            fileToolStripMenuItem.DropDownOpening += (_, _) =>
-            {
-                close.Enabled = ActiveDocument is not null;
-                printToolStripMenuItem.Enabled = preview.Enabled = ActiveView?.CanPrint == true;
-            };
-            // The shortcut of a disabled item does not work.
-            fileToolStripMenuItem.DropDownClosed += (_, _) => close.Enabled = true;
-            editToolStripMenuItem.DropDownOpening += (_, _) => UpdateEditCommands();
+            BindStandardCommands(close, preview);
             InitializeToolBars();
         }
 
@@ -69,48 +54,15 @@ namespace DrSounds.WFC
         private WFCDocument? ActiveDocument => ActiveDocumentHost?.Tag as WFCDocument;
         private WFCView? ActiveView => ActiveDocumentHost?.Controls.OfType<WFCView>().FirstOrDefault();
 
-        private void UpdateEditCommands()
-        {
-            WFCView? view = ActiveView;
-            undoToolStripMenuItem.Enabled = view?.CanUndo == true;
-            readyToolStripMenuItem.Enabled = view?.CanRedo == true;
-            cutToolStripMenuItem.Enabled = view?.CanCut == true;
-            copyToolStripMenuItem.Enabled = view?.CanCopy == true;
-            pasteToolStripMenuItem1.Enabled = view?.CanPaste == true;
-        }
-
         private void ExecuteEdit(Func<WFCView, bool> canExecute, Action<WFCView> execute)
         {
             if (ActiveView is { } view && canExecute(view))
                 execute(view);
         }
 
-        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
-        {
-            switch (keyData)
-            {
-                case Keys.Control | Keys.Z:
-                    ExecuteEdit(view => view.CanUndo, view => view.Undo());
-                    return true;
-                case Keys.Control | Keys.Shift | Keys.Z:
-                case Keys.Control | Keys.Y:
-                    ExecuteEdit(view => view.CanRedo, view => view.Redo());
-                    return true;
-                case Keys.Control | Keys.X:
-                    ExecuteEdit(view => view.CanCut, view => view.Cut());
-                    return true;
-                case Keys.Control | Keys.C:
-                    ExecuteEdit(view => view.CanCopy, view => view.Copy());
-                    return true;
-                case Keys.Control | Keys.V:
-                    ExecuteEdit(view => view.CanPaste, view => view.Paste());
-                    return true;
-                case Keys.Control | Keys.P:
-                    PrintActiveView(false);
-                    return true;
-            }
-            return base.ProcessCmdKey(ref msg, keyData);
-        }
+        /// <inheritdoc/>
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData) =>
+            ExecuteShortcut(keyData) || base.ProcessCmdKey(ref msg, keyData);
 
         private void PrintActiveView(bool preview)
         {
@@ -140,7 +92,7 @@ namespace DrSounds.WFC
             }
         }
 
-        private void newToolStripMenuItem_Click(object sender, EventArgs e)
+        private void FileNew()
         {
             using CreateNew dialog = new(App.DocTemplates);
             if (dialog.ShowDialog(this) != DialogResult.OK || dialog.SelectedTemplate is not { } template)
@@ -149,7 +101,7 @@ namespace DrSounds.WFC
             NewDocument(template);
         }
 
-        private void openToolStripMenuItem_Click(object sender, EventArgs e)
+        private void FileOpen()
         {
             if (App.DocTemplates.Count == 0)
                 return;
@@ -267,7 +219,7 @@ namespace DrSounds.WFC
                 e.Cancel = documentTemplates.Keys.ToArray().Any(document => !ConfirmCloseDocument(document));
         }
 
-        private void saveToolStripMenuItem_Click(object sender, EventArgs e)
+        private void FileSave()
         {
             WFCDocument? document = ActiveDocument;
             if (document is null)
@@ -279,7 +231,7 @@ namespace DrSounds.WFC
                 SaveAsDocument(document);
         }
 
-        private void saveAsToolStripMenuItem_Click(object sender, EventArgs e)
+        private void FileSaveAs()
         {
             if (ActiveDocument is { } document)
                 SaveAsDocument(document);

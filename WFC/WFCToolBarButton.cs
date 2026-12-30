@@ -39,8 +39,37 @@ namespace DrSounds.WFC
     /// <summary>Describes a toolbar button, like the MFC <c>TBBUTTON</c> structure.</summary>
     public sealed record WFCToolBarButton
     {
+        private readonly int commandId;
+        private readonly Enum? command;
+
         /// <summary>Gets the command identifier. Zero means that the button has no command.</summary>
-        public int CommandId { get; init; }
+        /// <remarks>Set either this or <see cref="Command"/>, which sets both.</remarks>
+        public int CommandId
+        {
+            get => commandId;
+            init
+            {
+                commandId = value;
+                if (command is not null && WFCCommandId.From(command) != value)
+                    command = null;
+            }
+        }
+
+        /// <summary>Gets the command as an enum value, or null if the button was created with <see cref="CommandId"/>.</summary>
+        /// <remarks>
+        /// On a toolbar of a <see cref="WFCFrame"/>, a button that has an enum value follows the rule of MFC: it is
+        /// disabled while nothing on the command route handles its command. This does not apply if the toolbar has a
+        /// handler for <see cref="WFCToolBar.Command"/>. Other buttons keep their state.
+        /// </remarks>
+        public Enum? Command
+        {
+            get => command;
+            init
+            {
+                command = value;
+                commandId = value is null ? 0 : WFCCommandId.From(value);
+            }
+        }
 
         /// <summary>Gets the index of the button's image in the image list, or -1 for no image.</summary>
         public int ImageIndex { get; init; } = -1;
@@ -65,7 +94,7 @@ namespace DrSounds.WFC
         public static WFCToolBarButton Separator() => new() { Style = WFCToolBarButtonStyle.Separator };
     }
 
-    /// <summary>Provides the command identifier of a toolbar event.</summary>
+    /// <summary>Provides the command identifier of an event of a toolbar button or menu item.</summary>
     /// <param name="commandId">The command identifier of the button.</param>
     /// <param name="item">The item that represents the button.</param>
     public class WFCToolBarCommandEventArgs(int commandId, ToolStripItem item) : EventArgs
@@ -83,35 +112,28 @@ namespace DrSounds.WFC
         public bool Handled { get; set; }
     }
 
-    /// <summary>Lets a handler update the state of a toolbar button, like the MFC <c>CCmdUI</c> class.</summary>
+    /// <summary>Lets a handler update the state of a toolbar button or menu item, like the MFC <c>CCmdUI</c> class.</summary>
     public sealed class WFCToolBarUpdateEventArgs : WFCToolBarCommandEventArgs
     {
-        private readonly WFCToolBarCtrl toolBarCtrl;
-
-        internal WFCToolBarUpdateEventArgs(WFCToolBarCtrl toolBarCtrl, int commandId, ToolStripItem item)
+        internal WFCToolBarUpdateEventArgs(WFCToolBarCtrl? toolBarCtrl, int commandId, ToolStripItem item)
             : base(commandId, item)
         {
-            this.toolBarCtrl = toolBarCtrl;
+            CmdUI = new WFCCmdUI(commandId, item, toolBarCtrl);
         }
 
-        /// <summary>Enables or disables the button.</summary>
-        /// <param name="enable">Whether to enable the button.</param>
-        public void Enable(bool enable = true)
-        {
-            if (Item.Enabled != enable)
-                Item.Enabled = enable;
-        }
+        /// <summary>Gets the object that the handlers of a <see cref="WFCCommandMap"/> receive for the same item.</summary>
+        public WFCCmdUI CmdUI { get; }
 
-        /// <summary>Sets the check state of the button. Has no effect on items that cannot be checked.</summary>
+        /// <summary>Enables or disables the item.</summary>
+        /// <param name="enable">Whether to enable the item.</param>
+        public void Enable(bool enable = true) => CmdUI.Enable(enable);
+
+        /// <summary>Sets the check state of the item. Has no effect on items that cannot be checked.</summary>
         /// <param name="state">The new check state.</param>
-        public void SetCheck(CheckState state = CheckState.Checked) => toolBarCtrl.SetCheckState(Item, state);
+        public void SetCheck(CheckState state = CheckState.Checked) => CmdUI.SetCheck(state);
 
-        /// <summary>Sets the text of the button.</summary>
+        /// <summary>Sets the text of the item.</summary>
         /// <param name="text">The new text.</param>
-        public void SetText(string text)
-        {
-            if (Item.Text != text)
-                toolBarCtrl.SetItemText(Item, text);
-        }
+        public void SetText(string text) => CmdUI.SetText(text);
     }
 }

@@ -39,7 +39,10 @@ namespace DrSounds.WFC
         /// Occurs for each visible button with a command when the application becomes idle, like the MFC
         /// <c>ON_UPDATE_COMMAND_UI</c> message.
         /// </summary>
-        /// <remarks>Handlers must be fast. Buttons that no handler updates keep their state.</remarks>
+        /// <remarks>
+        /// Handlers must be fast. Buttons that no handler updates keep their state, unless they have a
+        /// <see cref="WFCToolBarButton.Command"/>.
+        /// </remarks>
         public event EventHandler<WFCToolBarUpdateEventArgs>? UpdateCommandUI;
 
         /// <summary>Gets the control that shows the buttons.</summary>
@@ -81,6 +84,19 @@ namespace DrSounds.WFC
             SetButtons(commandIds);
         }
 
+        /// <summary>Loads the button images and creates the buttons in one step.</summary>
+        /// <param name="bitmap">Images side by side, one for each command that is not a separator.</param>
+        /// <param name="imageSize">The size of one image.</param>
+        /// <param name="first">The command of the first button.</param>
+        /// <param name="others">The commands of the other buttons; null inserts a separator.</param>
+        public void LoadToolBar(Image bitmap, Size imageSize, Enum first, params Enum?[] others)
+        {
+            ArgumentNullException.ThrowIfNull(first);
+            ArgumentNullException.ThrowIfNull(others);
+            LoadBitmap(bitmap, imageSize);
+            SetButtons(first, others);
+        }
+
         /// <summary>Replaces the button images.</summary>
         /// <param name="bitmap">Images side by side.</param>
         /// <param name="imageSize">The size of one image.</param>
@@ -105,6 +121,25 @@ namespace DrSounds.WFC
                 .Select(id => id == Separator
                     ? WFCToolBarButton.Separator()
                     : new WFCToolBarButton { CommandId = id, ImageIndex = imageIndex++ })
+                .ToArray();
+            ToolBarCtrl.ClearButtons();
+            ToolBarCtrl.AddButtons(buttons);
+        }
+
+        /// <summary>Replaces all buttons.</summary>
+        /// <param name="first">The command of the first button.</param>
+        /// <param name="others">
+        /// The commands of the other buttons; null inserts a separator. The buttons use consecutive images.
+        /// </param>
+        public void SetButtons(Enum first, params Enum?[] others)
+        {
+            ArgumentNullException.ThrowIfNull(first);
+            ArgumentNullException.ThrowIfNull(others);
+            int imageIndex = 0;
+            WFCToolBarButton[] buttons = others.Prepend(first)
+                .Select(command => command is null || WFCCommandId.From(command) == Separator
+                    ? WFCToolBarButton.Separator()
+                    : new WFCToolBarButton { Command = command, ImageIndex = imageIndex++ })
                 .ToArray();
             ToolBarCtrl.ClearButtons();
             ToolBarCtrl.AddButtons(buttons);
@@ -243,6 +278,8 @@ namespace DrSounds.WFC
         /// <summary>Raises the <see cref="UpdateCommandUI"/> event.</summary>
         /// <param name="e">The event data.</param>
         protected virtual void OnUpdateCommandUI(WFCToolBarUpdateEventArgs e) => UpdateCommandUI?.Invoke(this, e);
+
+        internal bool HasCommandHandlers => Command is not null;
 
         internal void RaiseCommand(WFCToolBarCommandEventArgs e) => OnCommand(e);
 

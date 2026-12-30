@@ -1,6 +1,9 @@
 namespace DrSounds.WFC
 {
-    /// <summary>Standard command identifiers that <see cref="WFCFrame"/> implements, with the values of MFC's <c>afxres.h</c>.</summary>
+    /// <summary>
+    /// Standard command identifiers that <see cref="WFCFrame"/> implements, with the values of MFC's <c>afxres.h</c>.
+    /// <see cref="WFCCommand"/> has the same commands as an enum.
+    /// </summary>
     public static class WFCCommandId
     {
         /// <summary>Creates a document (<c>ID_FILE_NEW</c>).</summary>
@@ -27,5 +30,26 @@ namespace DrSounds.WFC
         public const int EditUndo = 0xE12B;
         /// <summary>Redoes the last undone change (<c>ID_EDIT_REDO</c>).</summary>
         public const int EditRedo = 0xE12C;
+        /// <summary>Shows information about the application (<c>ID_APP_ABOUT</c>). The application must handle it.</summary>
+        public const int AppAbout = 0xE140;
+        /// <summary>Closes the frame (<c>ID_APP_EXIT</c>).</summary>
+        public const int AppExit = 0xE141;
+
+        /// <summary>Gets the command identifier of an enum value.</summary>
+        /// <param name="command">A value of <see cref="WFCCommand"/> or of an enum of the application.</param>
+        /// <returns>The number of the enum value.</returns>
+        /// <exception cref="OverflowException">The value does not fit in an <see cref="int"/>.</exception>
+        public static int From(Enum command)
+        {
+            ArgumentNullException.ThrowIfNull(command);
+            return Convert.ToInt32(command, System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>Gets the enum value of a command identifier.</summary>
+        /// <typeparam name="TCommand">The enum that declares the command.</typeparam>
+        /// <param name="commandId">The command identifier.</param>
+        /// <returns>The enum value, which is not checked to be declared.</returns>
+        public static TCommand To<TCommand>(int commandId) where TCommand : struct, Enum =>
+            (TCommand)Enum.ToObject(typeof(TCommand), commandId);
     }
 }

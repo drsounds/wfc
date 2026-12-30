@@ -40,6 +40,20 @@ namespace DrSounds.WFC
             InitializeComponent();
         }
 
+        /// <summary>
+        /// Gets the commands that this view handles, like the message map of an MFC class. Fill it in the constructor.
+        /// </summary>
+        [System.ComponentModel.Browsable(false)]
+        protected WFCCommandMap CommandMap { get; } = new();
+
+        /// <summary>
+        /// Offers a command to this view and then to its document, like the MFC <c>CView::OnCmdMsg</c> method. Override
+        /// this to offer commands to other objects, such as the focused pane of a splitter.
+        /// </summary>
+        /// <param name="message">The command, or a question about it.</param>
+        /// <returns>Whether the message was handled, which ends the route.</returns>
+        public virtual bool OnCmdMsg(WFCCommandMessage message) => CommandMap.Dispatch(message) || document?.OnCmdMsg(message) == true;
+
         /// <summary>Called when a document notifies this view of a change.</summary>
         /// <param name="document">The changed document.</param>
         /// <param name="hint">Optional application-defined information about the change.</param>
