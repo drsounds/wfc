@@ -25,16 +25,9 @@ namespace DrSounds.WFC
             InitializeComponent();
             if (useMdi)
             {
-                toolStripContainer1.TopToolStripPanel.Controls.Remove(menuStrip1);
-                toolStripContainer1.TopToolStripPanel.Controls.Remove(toolStrip1);
-                Controls.Remove(toolStripContainer1);
-                toolStripContainer1.Dispose();
-                menuStrip1.Dock = DockStyle.Top;
-                toolStrip1.Dock = DockStyle.Top;
-                Controls.Add(toolStrip1);
-                Controls.Add(menuStrip1);
+                Controls.Remove(tableLayoutPanel1);
+                tableLayoutPanel1.Dispose();
                 IsMdiContainer = true;
-                Controls.OfType<MdiClient>().First().SendToBack();
                 menuStrip1.MdiWindowListItem = windowToolStripMenuItem;
                 windowToolStripMenuItem.DropDownItems.Add("Cascade", null, (_, _) => LayoutMdi(MdiLayout.Cascade));
                 windowToolStripMenuItem.DropDownItems.Add("Tile Horizontally", null, (_, _) => LayoutMdi(MdiLayout.TileHorizontal));
@@ -44,7 +37,6 @@ namespace DrSounds.WFC
             }
             else
             {
-                tableLayoutPanel1.Dock = DockStyle.Fill;
                 tableLayoutPanel1.SetColumnSpan(documentTabs, tableLayoutPanel1.ColumnCount);
                 tableLayoutPanel1.SetRowSpan(documentTabs, tableLayoutPanel1.RowCount);
                 tableLayoutPanel1.Controls.Add(documentTabs, 0, 0);
@@ -53,7 +45,6 @@ namespace DrSounds.WFC
             ToolStripMenuItem preview = new("Print Preview");
             fileToolStripMenuItem.DropDownItems.Insert(fileToolStripMenuItem.DropDownItems.IndexOf(printToolStripMenuItem) + 1, preview);
             printToolStripMenuItem.Click += (_, _) => PrintActiveView(false);
-            printToolStripButton.Click += (_, _) => PrintActiveView(false);
             preview.Click += (_, _) => PrintActiveView(true);
             undoToolStripMenuItem.Click += (_, _) => ExecuteEdit(view => view.CanUndo, view => view.Undo());
             readyToolStripMenuItem.Click += (_, _) => ExecuteEdit(view => view.CanRedo, view => view.Redo());
@@ -63,26 +54,12 @@ namespace DrSounds.WFC
             fileToolStripMenuItem.DropDownOpening += (_, _) =>
                 printToolStripMenuItem.Enabled = preview.Enabled = ActiveView?.CanPrint == true;
             editToolStripMenuItem.DropDownOpening += (_, _) => UpdateEditCommands();
+            InitializeToolBars();
         }
 
         private Control? ActiveDocumentHost => IsMdiContainer ? ActiveMdiChild : documentTabs.SelectedTab;
         private WFCDocument? ActiveDocument => ActiveDocumentHost?.Tag as WFCDocument;
         private WFCView? ActiveView => ActiveDocumentHost?.Controls.OfType<WFCView>().FirstOrDefault();
-
-        /// <inheritdoc />
-        protected override void OnLoad(EventArgs e)
-        {
-            base.OnLoad(e);
-            // Like MFC's idle command updates, so views need not announce CanPrint changes.
-            Application.Idle += Application_Idle;
-            Disposed += (_, _) => Application.Idle -= Application_Idle;
-        }
-
-        private void Application_Idle(object? sender, EventArgs e)
-        {
-            saveToolStripButton.Enabled = ActiveDocument is not null;
-            printToolStripButton.Enabled = ActiveView?.CanPrint == true;
-        }
 
         private void UpdateEditCommands()
         {

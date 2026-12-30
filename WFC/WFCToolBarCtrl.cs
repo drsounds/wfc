@@ -14,10 +14,13 @@ namespace DrSounds.WFC
     /// </remarks>
     public class WFCToolBarCtrl : ToolStrip
     {
-        private sealed class ButtonData
+        internal sealed class ButtonData
         {
             public int CommandId;
             public int ImageIndex = -1;
+            public Image? Image;
+            /// <summary>Identifies an item without a unique command in a saved toolbar layout.</summary>
+            public string? Key;
             public WFCToolBarButtonStyle Style;
             public string? ToolTipText;
         }
@@ -41,6 +44,7 @@ namespace DrSounds.WFC
         }
 
         private readonly Dictionary<ToolStripItem, ButtonData> buttons = new();
+        private readonly HashSet<ToolStripItem> hookedItems = new();
         private ImageList? ownedImageList;
         private Size buttonSize;
 
@@ -87,6 +91,7 @@ namespace DrSounds.WFC
             {
                 CommandId = button.CommandId,
                 ImageIndex = button.ImageIndex,
+                Image = button.Image,
                 Style = button.Style,
                 ToolTipText = button.ToolTipText
             });
@@ -130,6 +135,7 @@ namespace DrSounds.WFC
             {
                 CommandId = data?.CommandId ?? 0,
                 ImageIndex = data?.ImageIndex ?? item.ImageIndex,
+                Image = data?.Image,
                 Style = data?.Style ?? DefaultStyle(item),
                 State = GetItemState(item),
                 Text = item.Text ?? string.Empty,
@@ -163,14 +169,7 @@ namespace DrSounds.WFC
         /// <param name="commandId">The command identifier.</param>
         public void SetCmdID(int index, int commandId)
         {
-            ToolStripItem item = Items[index];
-            if (!buttons.TryGetValue(item, out ButtonData? data))
-            {
-                data = new ButtonData { ImageIndex = item.ImageIndex, Style = DefaultStyle(item) };
-                buttons.Add(item, data);
-                HookItem(item);
-            }
-            data.CommandId = commandId;
+            GetData(Items[index]).CommandId = commandId;
         }
 
         /// <summary>Enables or disables a button.</summary>
@@ -365,6 +364,131 @@ namespace DrSounds.WFC
         /// <param name="e">The event data.</param>
         protected virtual void OnDropDown(WFCToolBarCommandEventArgs e) => DropDown?.Invoke(this, e);
 
+        internal void RaiseDropDown(WFCToolBarCommandEventArgs e) => OnDropDown(e);
+
+        /// <summary>The frame's manager while the toolbar belongs to a <see cref="WFCFrame"/>.</summary>
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        internal WFCDockManager? DockManager { get; set; }
+
+        internal const string SeparatorKey = "-";
+
+        private int insertionMark = -1;
+
+        /// <summary>Gets or sets the index where a dragged button would be inserted, or -1.</summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        internal int InsertionMark
+        {
+            get => insertionMark;
+            set
+            {
+                if (insertionMark == value)
+                    return;
+                insertionMark = value;
+                Invalidate();
+            }
+        }
+
+        /// <summary>Gets the data of an item, creating it for items that the application added itself.</summary>
+        internal ButtonData GetData(ToolStripItem item)
+        {
+            if (!buttons.TryGetValue(item, out ButtonData? data))
+            {
+                data = new ButtonData { ImageIndex = item.ImageIndex, Style = DefaultStyle(item) };
+                buttons.Add(item, data);
+                HookItem(item);
+            }
+            return data;
+        }
+
+        /// <summary>Gets the text that identifies an item in a saved layout.</summary>
+        internal string GetKey(ToolStripItem item) => item is ToolStripSeparator
+            ? SeparatorKey
+            : GetData(item) is { Key: null } data
+                ? data.CommandId.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                : GetData(item).Key!;
+
+        /// <summary>Gets whether a button can be recreated from its description; other items can only be moved.</summary>
+        internal static bool CanCopy(ToolStripItem item) =>
+            item is CommandButton or ToolStripSeparator or ToolStripSplitButton { HasDropDownItems: false };
+
+        /// <summary>Gets a description of a button that does not depend on this toolbar's image list.</summary>
+        internal WFCToolBarButton GetPortableButton(int index)
+        {
+            WFCToolBarButton button = GetButton(index);
+            if (button.Image is null && ImageList is { } images && button.ImageIndex >= 0 && button.ImageIndex < images.Images.Count)
+                button = button with { Image = images.Images[button.ImageIndex] };
+            return button with { ImageIndex = -1 };
+        }
+
+        /// <summary>Removes an item without disposing it, so that it can be attached again.</summary>
+        internal ButtonData Detach(ToolStripItem item)
+        {
+            ButtonData data = GetData(item);
+            Items.Remove(item);
+            return data;
+        }
+
+        /// <summary>Inserts an item with the data that <see cref="Detach"/> returned.</summary>
+        internal void Attach(int index, ToolStripItem item, ButtonData data)
+        {
+            buttons[item] = data;
+            HookItem(item);
+            Items.Insert(index, item);
+            ApplyAppearance(item, data);
+        }
+
+        /// <summary>Lets a rebar or a floating window control the size and direction of the toolbar.</summary>
+        internal void PrepareForBand(ToolStripLayoutStyle layoutStyle)
+        {
+            Dock = DockStyle.None;
+            AutoSize = false;
+            GripStyle = ToolStripGripStyle.Hidden;
+            LayoutStyle = layoutStyle;
+        }
+
+        /// <summary>Gets the size that shows all buttons, with room to drop buttons on an empty toolbar.</summary>
+        internal Size GetBandSize(int width = 0)
+        {
+            Size size = GetPreferredSize(new Size(width, 0));
+            int min = LogicalToDeviceUnits(24);
+            return new Size(Math.Max(size.Width, min), Math.Max(size.Height, min));
+        }
+
+        /// <inheritdoc/>
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            if (insertionMark < 0)
+                return;
+
+            bool vertical = LayoutStyle == ToolStripLayoutStyle.VerticalStackWithOverflow;
+            ToolStripItem? next = Items.Cast<ToolStripItem>().Skip(insertionMark).FirstOrDefault(IsOnToolBar);
+            ToolStripItem? previous = Items.Cast<ToolStripItem>().Take(insertionMark).LastOrDefault(IsOnToolBar);
+            Rectangle bounds = next?.Bounds ?? previous?.Bounds ?? DisplayRectangle;
+            bool atEnd = next is null && previous is not null;
+            int thickness = LogicalToDeviceUnits(2);
+            Rectangle mark = vertical
+                ? new Rectangle(bounds.X, atEnd ? bounds.Bottom - thickness : bounds.Y, bounds.Width, thickness)
+                : new Rectangle(atEnd ? bounds.Right - thickness : bounds.X, bounds.Y, thickness, bounds.Height);
+            e.Graphics.FillRectangle(SystemBrushes.WindowText, mark);
+        }
+
+        /// <inheritdoc/>
+        protected override void WndProc(ref Message m)
+        {
+            const int WM_MOUSEACTIVATE = 0x0021;
+            const int MA_NOACTIVATE = 3;
+            base.WndProc(ref m);
+            // Buttons in a floating window work on the first click and leave the focus in the document. While
+            // customizing, the dialog stays active. Otherwise a ToolStrip in an inactive window ignores that click.
+            if (m.Msg == WM_MOUSEACTIVATE && (Parent is WFCMiniFrame || DockManager is { IsCustomizing: true }))
+                m.Result = MA_NOACTIVATE;
+        }
+
+        internal static bool IsOnToolBar(ToolStripItem item) =>
+            item.Available && item.Placement == ToolStripItemPlacement.Main;
+
         internal void ClearButtons()
         {
             SuspendLayout();
@@ -508,6 +632,10 @@ namespace DrSounds.WFC
 
         private void HookItem(ToolStripItem item)
         {
+            // An item that returns to the toolbar already has the handlers.
+            if (!hookedItems.Add(item))
+                return;
+            item.Disposed += (_, _) => hookedItems.Remove(item);
             if (item is ToolStripSplitButton splitButton)
             {
                 splitButton.ButtonClick += (_, _) => RaiseCommand(item);
@@ -552,8 +680,13 @@ namespace DrSounds.WFC
                 return;
 
             bool hasText = !string.IsNullOrEmpty(item.Text);
-            bool hasImage = data.ImageIndex >= 0 && ImageList is { } images && data.ImageIndex < images.Images.Count;
-            item.ImageIndex = hasImage ? data.ImageIndex : -1;
+            bool hasIndex = data.ImageIndex >= 0 && ImageList is { } images && data.ImageIndex < images.Images.Count;
+            bool hasImage = data.Image is not null || hasIndex;
+            // Setting one of these properties clears the other.
+            if (data.Image is not null)
+                item.Image = data.Image;
+            else
+                item.ImageIndex = hasIndex ? data.ImageIndex : -1;
             item.DisplayStyle = hasImage
                 ? hasText ? ToolStripItemDisplayStyle.ImageAndText : ToolStripItemDisplayStyle.Image
                 : ToolStripItemDisplayStyle.Text;

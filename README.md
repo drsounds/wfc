@@ -187,19 +187,25 @@ an MDI child or the frame prompts to save modified documents; cancelling keeps
 the affected windows open. File, edit, and print commands act on the active
 child. The same template types work in both modes.
 
-### 4. Add a toolbar
+### 4. Add toolbars
 
-`WFCToolBarCtrl` and `WFCToolBar` correspond to the MFC classes `CToolBarCtrl`
-and `CToolBar`:
+Every frame has a **Standard** toolbar with the file commands, and a rebar at
+each side where toolbars dock. The classes correspond to those of MFC:
 
-| MFC | WFC | Based on |
-| --- | --- | --- |
-| `CToolBarCtrl` | `WFCToolBarCtrl`: buttons addressed by command identifier | `ToolStrip` |
-| `CToolBar` | `WFCToolBar`: a command bar that docks and updates its buttons | `ToolStripContainer`, `ToolStripPanel` |
-| `TBBUTTON`, `TBSTYLE_*`, `TBSTATE_*` | `WFCToolBarButton`, `WFCToolBarButtonStyle`, `WFCToolBarButtonState` | |
-| `ON_COMMAND` | `WFCToolBar.Command` event | |
-| `ON_UPDATE_COMMAND_UI`, `CCmdUI` | `WFCToolBar.UpdateCommandUI` event | `Application.Idle` |
-| `CFrameWnd::DockControlBar`, `ShowControlBar` | the same methods of `WFCFrame` | |
+| MFC | WFC |
+| --- | --- |
+| `CToolBarCtrl` | `WFCToolBarCtrl`: a `ToolStrip` with buttons addressed by command identifier |
+| `CToolBar` | `WFCToolBar`: a command bar that docks and updates its buttons |
+| `CReBar`, `CReBarCtrl` | `WFCReBar`: rows of bands with toolbars or other controls |
+| `REBARBANDINFO` | `WFCReBarBand` |
+| `TBBUTTON`, `TBSTYLE_*`, `TBSTATE_*` | `WFCToolBarButton`, `WFCToolBarButtonStyle`, `WFCToolBarButtonState` |
+| `ID_FILE_NEW`, `ID_EDIT_UNDO`, ... | `WFCCommandId`, implemented by `WFCFrame` |
+| `ON_COMMAND` | `WFCToolBar.Command` event, `WFCFrame.OnCommand` |
+| `ON_UPDATE_COMMAND_UI`, `CCmdUI` | `WFCToolBar.UpdateCommandUI` event, `WFCFrame.OnUpdateCommandUI` |
+| `CFrameWnd::DockControlBar`, `FloatControlBar`, `ShowControlBar` | the same methods of `WFCFrame` |
+| `CControlBar::EnableDocking` | `WFCReBarBand.AllowedSides`, `AllowFloating` |
+| `CFrameWnd::SaveBarState`, `LoadBarState` | the same methods of `WFCFrame`, called automatically |
+| `CMFCToolBarsCustomizeDialog` | `WFCFrame.ShowCustomizeDialog`, `AddCustomizeCommands` |
 
 As in MFC, derive a frame and create its toolbars in the constructor:
 
@@ -208,25 +214,25 @@ using DrSounds.WFC;
 
 public class TextFrame : WFCFrame
 {
-    private const int IdUndo = 1, IdRedo = 2;
+    private const int IdAbout = 1;
 
     public TextFrame(bool useMdi) : base(useMdi)
     {
-        WFCToolBar toolBar = new() { Title = "Edit" };
-        toolBar.ToolBarCtrl.AddButtons(
-            new WFCToolBarButton { CommandId = IdUndo, Text = "Undo" },
-            new WFCToolBarButton { CommandId = IdRedo, Text = "Redo" });
-        toolBar.Command += (_, e) =>
+        // The frame implements the commands of WFCCommandId.
+        WFCToolBar editBar = new() { Name = "Edit", Title = "Edit" };
+        editBar.ToolBarCtrl.AddButtons(
+            new WFCToolBarButton { CommandId = WFCCommandId.EditUndo, Text = "Undo" },
+            new WFCToolBarButton { CommandId = WFCCommandId.EditRedo, Text = "Redo" });
+        DockControlBarAfter(editBar, StandardToolBar);
+
+        WFCToolBar helpBar = new() { Name = "Help", Title = "Help" };
+        helpBar.ToolBarCtrl.AddButtons(new WFCToolBarButton { CommandId = IdAbout, Text = "About" });
+        helpBar.Command += (_, e) =>
         {
-            if (e.CommandId == IdUndo)
-                GetActiveView()?.Undo();
-            else
-                GetActiveView()?.Redo();
+            if (e.CommandId == IdAbout)
+                MessageBox.Show(this, "A text editor");
         };
-        toolBar.UpdateCommandUI += (_, e) => e.Enable(e.CommandId == IdUndo
-            ? GetActiveView()?.CanUndo == true
-            : GetActiveView()?.CanRedo == true);
-        DockControlBar(toolBar);
+        DockControlBar(helpBar, DockStyle.Bottom);
     }
 }
 ```
@@ -237,11 +243,46 @@ Then return it from the application class:
 protected override WFCFrame CreateFrame() => new TextFrame(UseMdi) { App = this };
 ```
 
-For image buttons, call `LoadToolBar` with a bitmap strip, the size of one
+`DockControlBar` starts a new row and `DockControlBarAfter` continues the row of
+another toolbar. `DockControlBar` also accepts other controls, such as a text
+box. For image buttons, call `LoadToolBar` with a bitmap strip, the size of one
 image, and the command identifiers, where `WFCToolBar.Separator` inserts a
-separator. Outside a `WFCFrame`, dock a toolbar in any `ToolStripContainer`
-with `DockTo`. Users can drag toolbars between the sides of the window.
-Floating toolbars and the customization dialog of MFC are not supported.
+separator.
+
+### Docking and customization
+
+![The Customize dialog, a toolbar docked at the left, and a command added to the View toolbar](https://raw.githubusercontent.com/drsounds/wfc/HEAD/docs/toolbars.png)
+
+Users can do the following without any code in the application:
+
+- Drag the gripper of a toolbar to resize it, to move it to another row or side
+  of the window, or to float it. Hold Ctrl to prevent docking, and press Esc to
+  cancel. Double-click the title of a floating toolbar to dock it again.
+- Right-click a toolbar, or open **View > Toolbars**, to show, hide, and lock
+  toolbars.
+- Choose **Customize** there to add commands by dragging them to a toolbar,
+  remove buttons by dragging them off, and create, rename, delete, and reset
+  toolbars. Alt+drag moves buttons without opening the dialog.
+
+The layout is saved when the frame closes and restored when it opens. It is a
+JSON file in `WFCApp.ProfileDirectory`, by default
+`%LocalAppData%\<company>\<product>`. Set `WFCApp.SaveToolBars` to `false` to turn
+this off, or `WFCFrame.AllowToolBarCustomization` to `false` to keep users from
+editing toolbars.
+
+To support this, note the following:
+
+- Add the buttons of a toolbar before docking it, and give it a stable `Name`,
+  which identifies it in the saved file.
+- Command identifiers must be unique within a frame, because the user can place
+  a command on any toolbar. Its events are still raised by the toolbar that
+  defines it.
+- Buttons are identified by command identifier in the saved file, so do not
+  reuse the identifier of a removed command.
+
+Outside a `WFCFrame`, add a `WFCReBar` to any form and call `AddBar`. Its bands
+can be moved within the rebar, but do not float and are not saved. `DockTo`
+docks a toolbar in a standard `ToolStripContainer` instead.
 
 ## Build and release the NuGet package
 
