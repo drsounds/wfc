@@ -8,6 +8,7 @@ namespace DrSounds.WFC.Example
     {
         private readonly OutputPane output = new();
         private readonly NotesPane notes = new();
+        private ExampleCommand theme = ExampleCommand.ThemeDefault;
 
         public ExampleFrame()
         {
@@ -19,6 +20,7 @@ namespace DrSounds.WFC.Example
             AddMenuCommand(viewToolStripMenuItem, ExampleCommand.ViewNotes, "&Notes");
             BindPaneCommand(ExampleCommand.ViewOutput, output);
             BindPaneCommand(ExampleCommand.ViewNotes, notes);
+            AddThemeMenu();
             CommandMap.OnCommand(WFCCommand.AppAbout, ShowAbout);
             // Like the ACCELERATORS and STRINGTABLE resources of an MFC project.
             AddAccelerator(Keys.Control | Keys.D1, ExampleCommand.ZoomNormal);
@@ -27,6 +29,56 @@ namespace DrSounds.WFC.Example
             SetMessageString(ExampleCommand.ZoomNormal, "Show the text in its normal size (Ctrl+1)");
             SetMessageString(ExampleCommand.ZoomLarge, "Show the text in double size (Ctrl+2)");
             DragAcceptFiles();
+        }
+
+        /// <summary>Adds View > Theme, like the Application Look menu of the MFC application wizard.</summary>
+        private void AddThemeMenu()
+        {
+            ToolStripMenuItem menu = new("&Theme");
+            viewToolStripMenuItem.DropDownItems.Add(menu);
+            AddMenuCommand(menu, ExampleCommand.ThemeDefault, "&Default");
+            AddMenuCommand(menu, ExampleCommand.ThemeWindows, "&Windows");
+            AddMenuCommand(menu, ExampleCommand.ThemeWindows7, "Windows &7");
+            menu.DropDownItems.Add(new ToolStripSeparator());
+            AddMenuCommand(menu, ExampleCommand.ThemeOffice2003, "Office 200&3");
+            AddMenuCommand(menu, ExampleCommand.ThemeOffice2003Olive, "Office 2003 (Olive)");
+            AddMenuCommand(menu, ExampleCommand.ThemeOffice2003Silver, "Office 2003 (Silver)");
+            AddMenuCommand(menu, ExampleCommand.ThemeVS2005, "&Visual Studio 2005");
+            menu.DropDownItems.Add(new ToolStripSeparator());
+            AddMenuCommand(menu, ExampleCommand.ThemeOffice2007, "&Office 2007");
+            AddMenuCommand(menu, ExampleCommand.ThemeOffice2007Black, "Office 2007 (Black)");
+            AddMenuCommand(menu, ExampleCommand.ThemeOffice2007Silver, "Office 2007 (Silver)");
+            AddMenuCommand(menu, ExampleCommand.ThemeOffice2007Aqua, "Office 2007 (Aqua)");
+            menu.DropDownItems.Add(new ToolStripSeparator());
+            AddMenuCommand(menu, ExampleCommand.ThemeOffice2010, "Office 20&10");
+            AddMenuCommand(menu, ExampleCommand.ThemeOffice2010Blue, "Office 2010 (Blue)");
+            AddMenuCommand(menu, ExampleCommand.ThemeOffice2010Black, "Office 2010 (Black)");
+
+            CommandMap.OnCommandRange(ExampleCommand.ThemeDefault, ExampleCommand.ThemeOffice2010Black, ChangeTheme);
+            CommandMap.OnUpdateCommandUIRange(ExampleCommand.ThemeDefault, ExampleCommand.ThemeOffice2010Black,
+                (command, cmdUI) => cmdUI.SetRadio(command == theme));
+        }
+
+        private void ChangeTheme(ExampleCommand command)
+        {
+            theme = command;
+            WFCVisualManager.SetDefaultManager(command switch
+            {
+                ExampleCommand.ThemeWindows => new WFCVisualManagerWindows(),
+                ExampleCommand.ThemeWindows7 => new WFCVisualManagerWindows7(),
+                ExampleCommand.ThemeOffice2003 => new WFCVisualManagerOffice2003(),
+                ExampleCommand.ThemeOffice2003Olive => new WFCVisualManagerOffice2003(WFCOffice2003Style.Olive),
+                ExampleCommand.ThemeOffice2003Silver => new WFCVisualManagerOffice2003(WFCOffice2003Style.Silver),
+                ExampleCommand.ThemeVS2005 => new WFCVisualManagerVS2005(),
+                ExampleCommand.ThemeOffice2007 => new WFCVisualManagerOffice2007(),
+                ExampleCommand.ThemeOffice2007Black => new WFCVisualManagerOffice2007(WFCOffice2007Style.ObsidianBlack),
+                ExampleCommand.ThemeOffice2007Silver => new WFCVisualManagerOffice2007(WFCOffice2007Style.Silver),
+                ExampleCommand.ThemeOffice2007Aqua => new WFCVisualManagerOffice2007(WFCOffice2007Style.Aqua),
+                ExampleCommand.ThemeOffice2010 => new WFCVisualManagerOffice2010(),
+                ExampleCommand.ThemeOffice2010Blue => new WFCVisualManagerOffice2010(WFCOffice2010Style.Blue),
+                ExampleCommand.ThemeOffice2010Black => new WFCVisualManagerOffice2010(WFCOffice2010Style.Black),
+                _ => null
+            });
         }
 
         /// <summary>Shows and hides a pane with a command, like ON_COMMAND(ID_VIEW_OUTPUTWND, OnViewOutputWindow).</summary>

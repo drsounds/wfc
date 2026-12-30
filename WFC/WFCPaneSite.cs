@@ -123,8 +123,7 @@ namespace DrSounds.WFC
 
         protected override void OnPaintBackground(PaintEventArgs pevent)
         {
-            using SolidBrush brush = new(SystemColors.Control);
-            pevent.Graphics.FillRectangle(brush, ClientRectangle);
+            WFCVisualManager.Current.OnFillPaneBackground(pevent.Graphics, ClientRectangle);
         }
 
         #region Resizing

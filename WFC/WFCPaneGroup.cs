@@ -216,8 +216,7 @@ namespace DrSounds.WFC
 
         protected override void OnPaintBackground(PaintEventArgs pevent)
         {
-            using SolidBrush brush = new(SystemColors.Control);
-            pevent.Graphics.FillRectangle(brush, ClientRectangle);
+            WFCVisualManager.Current.OnFillPaneBackground(pevent.Graphics, ClientRectangle);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -232,10 +231,8 @@ namespace DrSounds.WFC
         private void PaintCaption(Graphics graphics)
         {
             Rectangle caption = CaptionBounds;
-            Color back = IsActive ? SystemColors.ActiveCaption : SystemColors.InactiveCaption;
-            Color fore = IsActive ? SystemColors.ActiveCaptionText : SystemColors.InactiveCaptionText;
-            using (SolidBrush brush = new(back))
-                graphics.FillRectangle(brush, caption);
+            WFCVisualManager manager = WFCVisualManager.Current;
+            Color fore = manager.OnDrawPaneCaption(graphics, caption, IsActive);
 
             int padding = LogicalToDeviceUnits(4);
             Rectangle text = Rectangle.FromLTRB(caption.Left + padding, caption.Top,
@@ -248,12 +245,10 @@ namespace DrSounds.WFC
             {
                 if (ButtonBounds(part) is not { } button)
                     continue;
-                if (hot == part || pressed == part)
-                {
-                    using SolidBrush highlight = new(pressed == part ? SystemColors.ControlDark : SystemColors.ControlLight);
-                    graphics.FillRectangle(highlight, button);
-                }
-                using Pen pen = new(hot == part || pressed == part ? SystemColors.ControlText : fore, LogicalToDeviceUnits(1));
+                Color glyphColor = hot == part || pressed == part
+                    ? manager.OnDrawCaptionButton(graphics, button, pressed == part)
+                    : fore;
+                using Pen pen = new(glyphColor, LogicalToDeviceUnits(1));
                 Rectangle glyph = Rectangle.Inflate(button, -LogicalToDeviceUnits(4), -LogicalToDeviceUnits(4));
                 if (part == Part.CloseButton)
                 {
@@ -289,19 +284,12 @@ namespace DrSounds.WFC
         private void PaintTabs(Graphics graphics)
         {
             Rectangle strip = TabBounds;
-            using (Pen border = new(SystemColors.ControlDark))
+            WFCVisualManager manager = WFCVisualManager.Current;
+            using (Pen border = new(manager.ColorTable.PaneBorder))
                 graphics.DrawLine(border, strip.Left, strip.Top, strip.Right, strip.Top);
             foreach ((WFCDockablePane pane, Rectangle tab) in GetTabs())
             {
-                bool selected = pane == ActivePane;
-                if (selected)
-                {
-                    using SolidBrush brush = new(SystemColors.Window);
-                    graphics.FillRectangle(brush, tab.X, tab.Y, tab.Width, tab.Height - 1);
-                    using Pen border = new(SystemColors.ControlDark);
-                    graphics.DrawLines(border, [new Point(tab.Left, tab.Top), new Point(tab.Left, tab.Bottom - 1),
-                        new Point(tab.Right - 1, tab.Bottom - 1), new Point(tab.Right - 1, tab.Top)]);
-                }
+                Color text = manager.OnDrawTab(graphics, tab, pane == ActivePane);
                 Rectangle content = Rectangle.Inflate(tab, -LogicalToDeviceUnits(4), 0);
                 if (pane.Image is { } image)
                 {
@@ -309,7 +297,7 @@ namespace DrSounds.WFC
                     graphics.DrawImage(image, new Rectangle(content.Left, content.Top + (content.Height - size) / 2, size, size));
                     content = Rectangle.FromLTRB(content.Left + size + LogicalToDeviceUnits(3), content.Top, content.Right, content.Bottom);
                 }
-                TextRenderer.DrawText(graphics, pane.Text, Font, content, SystemColors.ControlText,
+                TextRenderer.DrawText(graphics, pane.Text, Font, content, text,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
                     TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             }

@@ -64,6 +64,9 @@ namespace DrSounds.WFC
                 if (next is not null)
                 {
                     next.Visible = true;
+#if !WINDOWS
+                    WFCVisualManager.ApplyColors(next);
+#endif
                     siblings.Add(next);
                 }
             }

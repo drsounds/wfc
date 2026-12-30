@@ -360,31 +360,29 @@ namespace DrSounds.WFC
         /// <inheritdoc/>
         protected override void OnPaintBackground(PaintEventArgs pevent)
         {
-            using SolidBrush brush = new(Colors.ToolStripPanelGradientEnd);
-            pevent.Graphics.FillRectangle(brush, ClientRectangle);
+            WFCVisualManager.Current.OnFillBarBackground(pevent.Graphics, this, ClientRectangle);
         }
 
         /// <inheritdoc/>
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
+            WFCVisualManager manager = WFCVisualManager.Current;
+            Color text = manager.ColorTable.ToolStripPanelText;
             foreach (WFCReBarBand band in rows.SelectMany(row => row.Bands))
             {
                 Rectangle header = band.HeaderBounds;
                 if (HasGripper(band))
-                    PaintGripper(e.Graphics, header);
+                    manager.OnDrawBarGripper(e.Graphics, this, header, !IsVertical);
                 if (HasLabel(band))
                 {
                     header.X += GripperLength(band);
                     header.Width -= GripperLength(band);
-                    TextRenderer.DrawText(e.Graphics, band.Text, Font, header, ForeColor,
+                    TextRenderer.DrawText(e.Graphics, band.Text, Font, header, text.IsEmpty ? ForeColor : text,
                         TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.SingleLine);
                 }
             }
         }
-
-        private static ProfessionalColorTable Colors =>
-            (ToolStripManager.Renderer as ToolStripProfessionalRenderer)?.ColorTable ?? new ProfessionalColorTable();
 
         private int MainLength => IsVertical ? ClientSize.Height : ClientSize.Width;
 
@@ -612,24 +610,6 @@ namespace DrSounds.WFC
                 band.Child.Bounds = ToRectangle(start + header, row.Start + (row.Thickness - childThickness) / 2,
                     childLength, childThickness);
                 start += lengths[i];
-            }
-        }
-
-        private void PaintGripper(Graphics graphics, Rectangle header)
-        {
-            int dot = LogicalToDeviceUnits(2);
-            int step = LogicalToDeviceUnits(4);
-            int margin = LogicalToDeviceUnits(4);
-            int length = IsVertical ? header.Width : header.Height;
-            using SolidBrush light = new(Colors.GripLight);
-            using SolidBrush dark = new(Colors.GripDark);
-            for (int offset = margin; offset + dot <= length - margin; offset += step)
-            {
-                Rectangle bounds = IsVertical
-                    ? new Rectangle(header.X + offset, header.Y + margin, dot, dot)
-                    : new Rectangle(header.X + margin, header.Y + offset, dot, dot);
-                graphics.FillRectangle(light, bounds.X + 1, bounds.Y + 1, dot, dot);
-                graphics.FillRectangle(dark, bounds);
             }
         }
     }
