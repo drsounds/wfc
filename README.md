@@ -513,6 +513,15 @@ that version for each release; nuget.org does not allow overwriting a package,
 and an already published version is skipped. The old `NUGET_API_KEY` secret is
 no longer needed.
 
+After nuget.org, the workflow publishes the same package to
+[GitHub Packages](https://github.com/drsounds/wfc/packages) and creates a
+[GitHub release](https://github.com/drsounds/wfc/releases) with the tag
+`v<version>`, generated release notes, and the library and template packages.
+A version that already has a release is skipped. This uses the workflow's own
+token and needs no secret. To install from GitHub Packages instead of nuget.org,
+[sign in with a GitHub token](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-nuget-registry)
+and use the source `https://nuget.pkg.github.com/drsounds/index.json`.
+
 ## Build the API documentation
 
 The API reference uses [DocFX](https://dotnet.github.io/docfx/), the .NET
