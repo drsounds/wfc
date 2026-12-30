@@ -1,0 +1,568 @@
+using System.ComponentModel;
+
+namespace DrSounds.WFC
+{
+    /// <summary>
+    /// A <see cref="ToolStrip"/> whose buttons are addressed by command identifier, like the MFC
+    /// <c>CToolBarCtrl</c> class.
+    /// </summary>
+    /// <remarks>
+    /// Methods that take a command identifier act on the first button with that identifier and return
+    /// <see langword="false"/> if there is none. Methods that take an index throw
+    /// <see cref="ArgumentOutOfRangeException"/> if it is invalid. Any <see cref="ToolStripItem"/>, such as a
+    /// combo box, can also be added to <see cref="ToolStrip.Items"/> and given a command with <see cref="SetCmdID"/>.
+    /// </remarks>
+    public class WFCToolBarCtrl : ToolStrip
+    {
+        private sealed class ButtonData
+        {
+            public int CommandId;
+            public int ImageIndex = -1;
+            public WFCToolBarButtonStyle Style;
+            public string? ToolTipText;
+        }
+
+        private sealed class CommandButton : ToolStripButton
+        {
+            private bool forcePressed;
+
+            [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+            public bool ForcePressed
+            {
+                get => forcePressed;
+                set
+                {
+                    forcePressed = value;
+                    Invalidate();
+                }
+            }
+
+            public override bool Pressed => forcePressed || base.Pressed;
+        }
+
+        private readonly Dictionary<ToolStripItem, ButtonData> buttons = new();
+        private ImageList? ownedImageList;
+        private Size buttonSize;
+
+        /// <summary>Occurs when the user clicks a button that has a command identifier.</summary>
+        public event EventHandler<WFCToolBarCommandEventArgs>? Command;
+
+        /// <summary>Occurs before the arrow of a <see cref="WFCToolBarButtonStyle.DropDown"/> button opens its menu.</summary>
+        /// <remarks>Fill the <see cref="ToolStripDropDownItem.DropDownItems"/> of the event's item to show a menu.</remarks>
+        public event EventHandler<WFCToolBarCommandEventArgs>? DropDown;
+
+        /// <summary>Gets the number of buttons, including separators and hidden buttons.</summary>
+        [Browsable(false)]
+        public int ButtonCount => Items.Count;
+
+        /// <summary>Appends buttons.</summary>
+        /// <param name="buttons">The buttons to add.</param>
+        public void AddButtons(params WFCToolBarButton[] buttons)
+        {
+            ArgumentNullException.ThrowIfNull(buttons);
+            SuspendLayout();
+            try
+            {
+                foreach (WFCToolBarButton button in buttons)
+                    InsertButton(Items.Count, button);
+            }
+            finally
+            {
+                ResumeLayout();
+            }
+        }
+
+        /// <summary>Inserts a button.</summary>
+        /// <param name="index">The zero-based position of the new button.</param>
+        /// <param name="button">The button to insert.</param>
+        /// <exception cref="ArgumentException">The button combines styles that cannot be combined.</exception>
+        public void InsertButton(int index, WFCToolBarButton button)
+        {
+            ArgumentNullException.ThrowIfNull(button);
+            ArgumentOutOfRangeException.ThrowIfNegative(index);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(index, Items.Count);
+
+            ToolStripItem item = CreateItem(button.Style);
+            buttons.Add(item, new ButtonData
+            {
+                CommandId = button.CommandId,
+                ImageIndex = button.ImageIndex,
+                Style = button.Style,
+                ToolTipText = button.ToolTipText
+            });
+            Items.Insert(index, item);
+            SetItemText(item, button.Text);
+            SetItemState(item, button.State);
+        }
+
+        /// <summary>Removes and disposes a button.</summary>
+        /// <param name="index">The zero-based index of the button.</param>
+        public void DeleteButton(int index)
+        {
+            ToolStripItem item = Items[index];
+            Items.RemoveAt(index);
+            item.Dispose();
+        }
+
+        /// <summary>Moves a button.</summary>
+        /// <param name="oldIndex">The zero-based index of the button.</param>
+        /// <param name="newIndex">The zero-based index of the button after the move.</param>
+        public void MoveButton(int oldIndex, int newIndex)
+        {
+            ToolStripItem item = Items[oldIndex];
+            ArgumentOutOfRangeException.ThrowIfNegative(newIndex);
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(newIndex, Items.Count);
+            buttons.TryGetValue(item, out ButtonData? data);
+            Items.RemoveAt(oldIndex);
+            if (data is not null)
+                buttons[item] = data;
+            Items.Insert(newIndex, item);
+        }
+
+        /// <summary>Gets a description of a button.</summary>
+        /// <param name="index">The zero-based index of the button.</param>
+        /// <returns>A copy of the button's current properties.</returns>
+        public WFCToolBarButton GetButton(int index)
+        {
+            ToolStripItem item = Items[index];
+            buttons.TryGetValue(item, out ButtonData? data);
+            return new WFCToolBarButton
+            {
+                CommandId = data?.CommandId ?? 0,
+                ImageIndex = data?.ImageIndex ?? item.ImageIndex,
+                Style = data?.Style ?? DefaultStyle(item),
+                State = GetItemState(item),
+                Text = item.Text ?? string.Empty,
+                ToolTipText = data?.ToolTipText
+            };
+        }
+
+        /// <summary>Replaces a button.</summary>
+        /// <param name="index">The zero-based index of the button.</param>
+        /// <param name="button">The new properties of the button.</param>
+        /// <remarks>The item that represents the button is replaced, including any drop-down menu it had.</remarks>
+        public void SetButton(int index, WFCToolBarButton button)
+        {
+            _ = Items[index];
+            InsertButton(index, button);
+            DeleteButton(index + 1);
+        }
+
+        /// <summary>Finds the button with a command identifier.</summary>
+        /// <param name="commandId">The command identifier.</param>
+        /// <returns>The zero-based index of the first matching button, or -1.</returns>
+        public int CommandToIndex(int commandId) => FindItem(commandId) is { } item ? Items.IndexOf(item) : -1;
+
+        /// <summary>Gets the command identifier of a button.</summary>
+        /// <param name="index">The zero-based index of the button.</param>
+        /// <returns>The command identifier, or zero for separators and items without a command.</returns>
+        public int GetCmdID(int index) => buttons.TryGetValue(Items[index], out ButtonData? data) ? data.CommandId : 0;
+
+        /// <summary>Sets the command identifier of a button or of an item added to <see cref="ToolStrip.Items"/>.</summary>
+        /// <param name="index">The zero-based index of the button.</param>
+        /// <param name="commandId">The command identifier.</param>
+        public void SetCmdID(int index, int commandId)
+        {
+            ToolStripItem item = Items[index];
+            if (!buttons.TryGetValue(item, out ButtonData? data))
+            {
+                data = new ButtonData { ImageIndex = item.ImageIndex, Style = DefaultStyle(item) };
+                buttons.Add(item, data);
+                HookItem(item);
+            }
+            data.CommandId = commandId;
+        }
+
+        /// <summary>Enables or disables a button.</summary>
+        /// <param name="commandId">The command identifier of the button.</param>
+        /// <param name="enable">Whether to enable the button.</param>
+        /// <returns>Whether the button was found.</returns>
+        public bool EnableButton(int commandId, bool enable = true)
+        {
+            if (FindItem(commandId) is not { } item)
+                return false;
+            item.Enabled = enable;
+            return true;
+        }
+
+        /// <summary>Checks or unchecks a button. Checking a grouped button unchecks the rest of its group.</summary>
+        /// <param name="commandId">The command identifier of the button.</param>
+        /// <param name="check">Whether to check the button.</param>
+        /// <returns>Whether the button was found and can be checked.</returns>
+        public bool CheckButton(int commandId, bool check = true) =>
+            FindItem(commandId) is { } item && SetCheckState(item, check ? CheckState.Checked : CheckState.Unchecked);
+
+        /// <summary>Sets or clears the indeterminate state of a button.</summary>
+        /// <param name="commandId">The command identifier of the button.</param>
+        /// <param name="indeterminate">Whether the button is indeterminate; otherwise it becomes unchecked.</param>
+        /// <returns>Whether the button was found and can be checked.</returns>
+        public bool Indeterminate(int commandId, bool indeterminate = true) =>
+            FindItem(commandId) is { } item &&
+            SetCheckState(item, indeterminate ? CheckState.Indeterminate : CheckState.Unchecked);
+
+        /// <summary>Draws a button pressed or released, without clicking it.</summary>
+        /// <param name="commandId">The command identifier of the button.</param>
+        /// <param name="press">Whether to press the button.</param>
+        /// <returns>Whether the button was found and can be pressed. Drop-down buttons cannot.</returns>
+        public bool PressButton(int commandId, bool press = true)
+        {
+            if (FindItem(commandId) is not CommandButton button)
+                return false;
+            button.ForcePressed = press;
+            return true;
+        }
+
+        /// <summary>Hides or shows a button.</summary>
+        /// <param name="commandId">The command identifier of the button.</param>
+        /// <param name="hide">Whether to hide the button.</param>
+        /// <returns>Whether the button was found.</returns>
+        public bool HideButton(int commandId, bool hide = true)
+        {
+            if (FindItem(commandId) is not { } item)
+                return false;
+            item.Available = !hide;
+            return true;
+        }
+
+        /// <summary>Gets whether a button exists and is enabled.</summary>
+        /// <param name="commandId">The command identifier of the button.</param>
+        /// <returns>Whether the button is enabled.</returns>
+        public bool IsButtonEnabled(int commandId) => HasState(commandId, WFCToolBarButtonState.Enabled);
+
+        /// <summary>Gets whether a button exists and is checked.</summary>
+        /// <param name="commandId">The command identifier of the button.</param>
+        /// <returns>Whether the button is checked.</returns>
+        public bool IsButtonChecked(int commandId) => HasState(commandId, WFCToolBarButtonState.Checked);
+
+        /// <summary>Gets whether a button exists and is indeterminate.</summary>
+        /// <param name="commandId">The command identifier of the button.</param>
+        /// <returns>Whether the button is indeterminate.</returns>
+        public bool IsButtonIndeterminate(int commandId) => HasState(commandId, WFCToolBarButtonState.Indeterminate);
+
+        /// <summary>Gets whether a button exists and is pressed.</summary>
+        /// <param name="commandId">The command identifier of the button.</param>
+        /// <returns>Whether the button is pressed.</returns>
+        public bool IsButtonPressed(int commandId) => HasState(commandId, WFCToolBarButtonState.Pressed);
+
+        /// <summary>Gets whether a button exists and is hidden.</summary>
+        /// <param name="commandId">The command identifier of the button.</param>
+        /// <returns>Whether the button is hidden.</returns>
+        public bool IsButtonHidden(int commandId) => HasState(commandId, WFCToolBarButtonState.Hidden);
+
+        /// <summary>Gets the state of a button.</summary>
+        /// <param name="commandId">The command identifier of the button.</param>
+        /// <returns>The state, or null if there is no such button.</returns>
+        public WFCToolBarButtonState? GetState(int commandId) =>
+            FindItem(commandId) is { } item ? GetItemState(item) : null;
+
+        /// <summary>Replaces the whole state of a button.</summary>
+        /// <param name="commandId">The command identifier of the button.</param>
+        /// <param name="state">The new state. Include <see cref="WFCToolBarButtonState.Enabled"/> to keep it enabled.</param>
+        /// <returns>Whether the button was found.</returns>
+        public bool SetState(int commandId, WFCToolBarButtonState state)
+        {
+            if (FindItem(commandId) is not { } item)
+                return false;
+            SetItemState(item, state);
+            return true;
+        }
+
+        /// <summary>Gets the bounds of a button in client coordinates.</summary>
+        /// <param name="index">The zero-based index of the button.</param>
+        /// <returns>The bounds, or an empty rectangle if the button is hidden.</returns>
+        public Rectangle GetItemRect(int index) => Items[index] is { Available: true } item ? item.Bounds : Rectangle.Empty;
+
+        /// <summary>Finds the button at a point.</summary>
+        /// <param name="point">A point in client coordinates.</param>
+        /// <returns>The zero-based index of the button, or -1.</returns>
+        public int HitTest(Point point) => GetItemAt(point) is { } item ? Items.IndexOf(item) : -1;
+
+        /// <summary>Sets the image list that <see cref="WFCToolBarButton.ImageIndex"/> refers to.</summary>
+        /// <param name="imageList">The image list, or null for none. The caller keeps ownership.</param>
+        /// <returns>The previous image list, or null if there was none or the toolbar owned it.</returns>
+        public ImageList? SetImageList(ImageList? imageList)
+        {
+            ImageList? previous = ReferenceEquals(ImageList, ownedImageList) ? null : ImageList;
+            ReplaceImageList(imageList);
+            return previous;
+        }
+
+        /// <summary>Appends the images of a bitmap strip to the image list, creating the list if necessary.</summary>
+        /// <param name="bitmap">Images side by side, each the size set with <see cref="SetBitmapSize"/>.</param>
+        /// <param name="transparentColor">The color to make transparent, or null to keep the bitmap's own transparency.</param>
+        /// <returns>The index of the first image added.</returns>
+        /// <exception cref="ArgumentException">The bitmap is not a whole number of images wide, or has the wrong height.</exception>
+        public int AddBitmap(Image bitmap, Color? transparentColor = null)
+        {
+            ArgumentNullException.ThrowIfNull(bitmap);
+            Size size = ImageList?.ImageSize ?? ImageScalingSize;
+            if (bitmap.Height != size.Height || bitmap.Width % size.Width != 0)
+                throw new ArgumentException($"The bitmap must be a strip of {size.Width}x{size.Height} images.", nameof(bitmap));
+
+            if (ImageList is null)
+                ReplaceImageList(new ImageList { ColorDepth = ColorDepth.Depth32Bit, ImageSize = size }, owned: true);
+
+            // A copy is needed so that MakeTransparent does not change the caller's bitmap.
+            using Bitmap strip = new(bitmap);
+            if (transparentColor is { } color)
+                strip.MakeTransparent(color);
+            int first = ImageList!.Images.Count;
+            // Without a handle, the image list would read the strip later, after it has been disposed.
+            _ = ImageList.Handle;
+            ImageList.Images.AddStrip(strip);
+            foreach ((ToolStripItem item, ButtonData data) in buttons)
+                ApplyAppearance(item, data);
+            return first;
+        }
+
+        /// <summary>Sets the size of button images. Call this before <see cref="AddBitmap"/>.</summary>
+        /// <param name="size">The size of one image.</param>
+        /// <exception cref="InvalidOperationException">The toolbar already has an image list.</exception>
+        public void SetBitmapSize(Size size)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size.Width, nameof(size));
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size.Height, nameof(size));
+            if (ImageList is not null && ImageList.ImageSize != size)
+                throw new InvalidOperationException("The image size cannot change after images have been added.");
+            ImageScalingSize = size;
+        }
+
+        /// <summary>Sets a fixed size for buttons without text.</summary>
+        /// <param name="size">The size of a button, or <see cref="Size.Empty"/> to size buttons automatically.</param>
+        public void SetButtonSize(Size size)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(size.Width, nameof(size));
+            ArgumentOutOfRangeException.ThrowIfNegative(size.Height, nameof(size));
+            buttonSize = size;
+            foreach ((ToolStripItem item, ButtonData data) in buttons)
+                ApplyAppearance(item, data);
+        }
+
+        /// <inheritdoc/>
+        protected override void OnItemRemoved(ToolStripItemEventArgs e)
+        {
+            if (e.Item is { } item)
+                buttons.Remove(item);
+            base.OnItemRemoved(e);
+        }
+
+        /// <inheritdoc/>
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            if (disposing)
+            {
+                ownedImageList?.Dispose();
+                ownedImageList = null;
+            }
+        }
+
+        /// <summary>Raises the <see cref="Command"/> event.</summary>
+        /// <param name="e">The event data.</param>
+        protected virtual void OnCommand(WFCToolBarCommandEventArgs e) => Command?.Invoke(this, e);
+
+        /// <summary>Raises the <see cref="DropDown"/> event.</summary>
+        /// <param name="e">The event data.</param>
+        protected virtual void OnDropDown(WFCToolBarCommandEventArgs e) => DropDown?.Invoke(this, e);
+
+        internal void ClearButtons()
+        {
+            SuspendLayout();
+            try
+            {
+                while (Items.Count > 0)
+                    DeleteButton(Items.Count - 1);
+            }
+            finally
+            {
+                ResumeLayout();
+            }
+        }
+
+        internal void ReplaceImageList(ImageList? imageList, bool owned = false)
+        {
+            ImageList? oldOwned = ownedImageList;
+            ownedImageList = owned ? imageList : null;
+            ImageList = imageList;
+            if (imageList is not null)
+                ImageScalingSize = imageList.ImageSize;
+            foreach ((ToolStripItem item, ButtonData data) in buttons)
+                ApplyAppearance(item, data);
+            if (!ReferenceEquals(oldOwned, imageList))
+                oldOwned?.Dispose();
+        }
+
+        internal bool SetCheckState(ToolStripItem item, CheckState state)
+        {
+            if (item is not ToolStripButton button)
+                return false;
+
+            if (state == CheckState.Checked && StyleOf(item).HasFlag(WFCToolBarButtonStyle.CheckGroup))
+            {
+                int index = Items.IndexOf(item);
+                for (int i = index - 1; i >= 0 && StyleOf(Items[i]).HasFlag(WFCToolBarButtonStyle.Group); i--)
+                    Uncheck(Items[i]);
+                for (int i = index + 1; i < Items.Count && StyleOf(Items[i]).HasFlag(WFCToolBarButtonStyle.Group); i++)
+                    Uncheck(Items[i]);
+            }
+            button.CheckState = state;
+            return true;
+
+            static void Uncheck(ToolStripItem other)
+            {
+                if (other is ToolStripButton otherButton)
+                    otherButton.CheckState = CheckState.Unchecked;
+            }
+        }
+
+        internal void SetItemText(ToolStripItem item, string? text)
+        {
+            text ??= string.Empty;
+            if (item.Text != text)
+                item.Text = text;
+            if (buttons.TryGetValue(item, out ButtonData? data))
+                ApplyAppearance(item, data);
+        }
+
+        internal void SetItemToolTip(ToolStripItem item, string? text)
+        {
+            if (buttons.TryGetValue(item, out ButtonData? data))
+            {
+                data.ToolTipText = text;
+                ApplyAppearance(item, data);
+            }
+        }
+
+        private WFCToolBarButtonStyle StyleOf(ToolStripItem item) =>
+            buttons.TryGetValue(item, out ButtonData? data) ? data.Style : DefaultStyle(item);
+
+        private static WFCToolBarButtonStyle DefaultStyle(ToolStripItem item) => item switch
+        {
+            ToolStripSeparator => WFCToolBarButtonStyle.Separator,
+            ToolStripDropDownItem => WFCToolBarButtonStyle.DropDown,
+            ToolStripButton { CheckOnClick: true } => WFCToolBarButtonStyle.Check,
+            _ => WFCToolBarButtonStyle.Button
+        };
+
+        private ToolStripItem? FindItem(int commandId)
+        {
+            if (commandId == 0)
+                return null;
+            foreach (ToolStripItem item in Items)
+            {
+                if (buttons.TryGetValue(item, out ButtonData? data) && data.CommandId == commandId)
+                    return item;
+            }
+            return null;
+        }
+
+        private bool HasState(int commandId, WFCToolBarButtonState state) =>
+            GetState(commandId) is { } current && current.HasFlag(state);
+
+        private static WFCToolBarButtonState GetItemState(ToolStripItem item)
+        {
+            WFCToolBarButtonState state = WFCToolBarButtonState.None;
+            // ToolStripItem.Enabled also reflects the toolbar itself, as a disabled window does in MFC.
+            if (item.Enabled)
+                state |= WFCToolBarButtonState.Enabled;
+            if (!item.Available)
+                state |= WFCToolBarButtonState.Hidden;
+            if (item.Pressed)
+                state |= WFCToolBarButtonState.Pressed;
+            if (item is ToolStripButton button)
+            {
+                state |= button.CheckState switch
+                {
+                    CheckState.Checked => WFCToolBarButtonState.Checked,
+                    CheckState.Indeterminate => WFCToolBarButtonState.Indeterminate,
+                    _ => WFCToolBarButtonState.None
+                };
+            }
+            return state;
+        }
+
+        private void SetItemState(ToolStripItem item, WFCToolBarButtonState state)
+        {
+            item.Enabled = state.HasFlag(WFCToolBarButtonState.Enabled);
+            item.Available = !state.HasFlag(WFCToolBarButtonState.Hidden);
+            if (item is CommandButton button)
+                button.ForcePressed = state.HasFlag(WFCToolBarButtonState.Pressed);
+            SetCheckState(item, state.HasFlag(WFCToolBarButtonState.Indeterminate) ? CheckState.Indeterminate
+                : state.HasFlag(WFCToolBarButtonState.Checked) ? CheckState.Checked
+                : CheckState.Unchecked);
+        }
+
+        private ToolStripItem CreateItem(WFCToolBarButtonStyle style)
+        {
+            ToolStripItem item = style switch
+            {
+                WFCToolBarButtonStyle.Separator => new ToolStripSeparator(),
+                WFCToolBarButtonStyle.DropDown => new ToolStripSplitButton(),
+                WFCToolBarButtonStyle.Button or WFCToolBarButtonStyle.Check or WFCToolBarButtonStyle.Group
+                    or WFCToolBarButtonStyle.CheckGroup => new CommandButton(),
+                _ => throw new ArgumentException($"The button style '{style}' is not supported.", nameof(style))
+            };
+            HookItem(item);
+            return item;
+        }
+
+        private void HookItem(ToolStripItem item)
+        {
+            if (item is ToolStripSplitButton splitButton)
+            {
+                splitButton.ButtonClick += (_, _) => RaiseCommand(item);
+                splitButton.DropDownOpening += (_, _) =>
+                {
+                    if (buttons.TryGetValue(item, out ButtonData? data) && data.CommandId != 0)
+                        OnDropDown(new WFCToolBarCommandEventArgs(data.CommandId, item));
+                };
+            }
+            else if (item is CommandButton button)
+            {
+                button.Click += (_, _) =>
+                {
+                    WFCToolBarButtonStyle style = StyleOf(button);
+                    if (style.HasFlag(WFCToolBarButtonStyle.CheckGroup))
+                        SetCheckState(button, CheckState.Checked);
+                    else if (style.HasFlag(WFCToolBarButtonStyle.Check))
+                        SetCheckState(button, button.Checked ? CheckState.Unchecked : CheckState.Checked);
+                    RaiseCommand(button);
+                };
+            }
+            else if (item is ToolStripComboBox comboBox)
+            {
+                comboBox.ComboBox.SelectionChangeCommitted += (_, _) => RaiseCommand(item);
+            }
+            else if (item is not ToolStripSeparator)
+            {
+                item.Click += (_, _) => RaiseCommand(item);
+            }
+        }
+
+        private void RaiseCommand(ToolStripItem item)
+        {
+            if (buttons.TryGetValue(item, out ButtonData? data) && data.CommandId != 0)
+                OnCommand(new WFCToolBarCommandEventArgs(data.CommandId, item));
+        }
+
+        private void ApplyAppearance(ToolStripItem item, ButtonData data)
+        {
+            // Items that the application created itself keep the appearance it gave them.
+            if (item is not (CommandButton or ToolStripSplitButton))
+                return;
+
+            bool hasText = !string.IsNullOrEmpty(item.Text);
+            bool hasImage = data.ImageIndex >= 0 && ImageList is { } images && data.ImageIndex < images.Images.Count;
+            item.ImageIndex = hasImage ? data.ImageIndex : -1;
+            item.DisplayStyle = hasImage
+                ? hasText ? ToolStripItemDisplayStyle.ImageAndText : ToolStripItemDisplayStyle.Image
+                : ToolStripItemDisplayStyle.Text;
+            item.TextImageRelation = TextImageRelation.ImageAboveText;
+            item.ToolTipText = data.ToolTipText;
+            item.AccessibleName = hasText ? null : data.ToolTipText;
+            item.AutoSize = hasText || buttonSize.IsEmpty;
+            if (!item.AutoSize)
+                item.Size = buttonSize;
+        }
+    }
+}

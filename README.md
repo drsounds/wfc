@@ -187,6 +187,62 @@ an MDI child or the frame prompts to save modified documents; cancelling keeps
 the affected windows open. File, edit, and print commands act on the active
 child. The same template types work in both modes.
 
+### 4. Add a toolbar
+
+`WFCToolBarCtrl` and `WFCToolBar` correspond to the MFC classes `CToolBarCtrl`
+and `CToolBar`:
+
+| MFC | WFC | Based on |
+| --- | --- | --- |
+| `CToolBarCtrl` | `WFCToolBarCtrl`: buttons addressed by command identifier | `ToolStrip` |
+| `CToolBar` | `WFCToolBar`: a command bar that docks and updates its buttons | `ToolStripContainer`, `ToolStripPanel` |
+| `TBBUTTON`, `TBSTYLE_*`, `TBSTATE_*` | `WFCToolBarButton`, `WFCToolBarButtonStyle`, `WFCToolBarButtonState` | |
+| `ON_COMMAND` | `WFCToolBar.Command` event | |
+| `ON_UPDATE_COMMAND_UI`, `CCmdUI` | `WFCToolBar.UpdateCommandUI` event | `Application.Idle` |
+| `CFrameWnd::DockControlBar`, `ShowControlBar` | the same methods of `WFCFrame` | |
+
+As in MFC, derive a frame and create its toolbars in the constructor:
+
+```csharp
+using DrSounds.WFC;
+
+public class TextFrame : WFCFrame
+{
+    private const int IdUndo = 1, IdRedo = 2;
+
+    public TextFrame(bool useMdi) : base(useMdi)
+    {
+        WFCToolBar toolBar = new() { Title = "Edit" };
+        toolBar.ToolBarCtrl.AddButtons(
+            new WFCToolBarButton { CommandId = IdUndo, Text = "Undo" },
+            new WFCToolBarButton { CommandId = IdRedo, Text = "Redo" });
+        toolBar.Command += (_, e) =>
+        {
+            if (e.CommandId == IdUndo)
+                GetActiveView()?.Undo();
+            else
+                GetActiveView()?.Redo();
+        };
+        toolBar.UpdateCommandUI += (_, e) => e.Enable(e.CommandId == IdUndo
+            ? GetActiveView()?.CanUndo == true
+            : GetActiveView()?.CanRedo == true);
+        DockControlBar(toolBar);
+    }
+}
+```
+
+Then return it from the application class:
+
+```csharp
+protected override WFCFrame CreateFrame() => new TextFrame(UseMdi) { App = this };
+```
+
+For image buttons, call `LoadToolBar` with a bitmap strip, the size of one
+image, and the command identifiers, where `WFCToolBar.Separator` inserts a
+separator. Outside a `WFCFrame`, dock a toolbar in any `ToolStripContainer`
+with `DockTo`. Users can drag toolbars between the sides of the window.
+Floating toolbars and the customization dialog of MFC are not supported.
+
 ## Build and release the NuGet package
 
 On Windows, create the package locally with:

@@ -19,5 +19,7 @@ namespace DrSounds.WFC.Example
             AddDocTemplate(exampleDocTemplate);
             return true;
         }
+
+        protected override WFCFrame CreateFrame() => new ExampleFrame(UseMdi) { App = this };
     }
 }
