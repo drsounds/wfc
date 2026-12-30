@@ -443,6 +443,7 @@ namespace DrSounds.WFC
         private void ShowMenu(Point point)
         {
             ContextMenuStrip menu = new();
+            WFCPopupMenu.EnableAnimation(menu);
             ToolStripMenuItem floating = new("Floating") { Checked = FloatingFrame is not null, Enabled = CanFloat };
             floating.Click += (_, _) =>
             {

@@ -40,6 +40,9 @@ namespace DrSounds.WFC
                 floating.GripStyle = ToolStripGripStyle.Visible;
 #endif
             Controls.Add(band.Child);
+#if WINDOWS
+            WFCPopupMenu.Attach(this);
+#endif
             band.Child.Visible = true;
             band.Child.Layout += Child_Layout;
         }

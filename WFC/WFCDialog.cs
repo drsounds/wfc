@@ -88,7 +88,12 @@ namespace DrSounds.WFC
         protected override void OnLoad(EventArgs e)
         {
             if (!DesignMode)
+            {
+#if WINDOWS
+                WFCPopupMenu.Attach(this);
+#endif
                 OnInitDialog();
+            }
             base.OnLoad(e);
         }
 

@@ -70,6 +70,7 @@ Microsoft, Windows, and MFC are trademarks of Microsoft.
 - ✅ 📌 Dockable panes with tabs, floating windows, and auto hide (`CDockablePane`)
 - ✅ 🎞️ Animations with transitions and keyframes (`CAnimationController`, `CKeyFrame`)
 - ✅ 🖌️ Themes for menus, toolbars, and panes in the look of Office, Visual Studio, and Windows (`CMFCVisualManager`)
+- ✅ 🌫️ Menus that fade in and out, as in Office (`CMFCPopupMenu::SetAnimationType`)
 - ✅ 🎛️ Command routing with enums, for menus, toolbars, and shortcuts (`ON_COMMAND`, `ON_UPDATE_COMMAND_UI`)
 - ✅ 💾 Binary serialization for loading and saving documents, also in the file format of MFC (`CArchive`)
 - ✅ 🖨️ Print, Print Preview, and Print Setup
@@ -145,6 +146,7 @@ What is different there:
 - Themes do not change the selected item in the menu bar, check marks, and
   separators.
 - The menu bar is in the window, also on macOS.
+- Menus do not fade in and out.
 - A command line argument with a slash can be a path, so prefer `-p` to `/p`.
 
 ## Tutorial: create a text document
@@ -728,6 +730,17 @@ public class DarkRedManager : WFCVisualManager
 Override `CreateRenderer` to draw menus and toolbars yourself, or methods such as
 `OnDrawPaneCaption` and `OnFillBarBackground` for the other parts. Override
 `OnChangeVisualManager` of the frame to adapt your own controls when the theme changes.
+
+Menus, submenus, and context menus fade in and out with every theme, unless the user has turned
+off the animation of menus in Windows. You can change that for the application:
+
+```csharp
+WFCPopupMenu.SetAnimationType(WFCMenuAnimationType.None);   // Or Fade, whatever the user has set.
+WFCPopupMenu.SetAnimationDuration(100);                     // In milliseconds. The default is 175.
+```
+
+This works for all menus in a `WFCFrame` or `WFCDialog`. Call `WFCPopupMenu.EnableAnimation` for
+a menu in another form, or a `ContextMenuStrip` that you show from code.
 
 ### 8. Animate a view
 
