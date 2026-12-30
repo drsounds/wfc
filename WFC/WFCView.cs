@@ -11,12 +11,13 @@ using System.Windows.Forms;
 namespace DrSounds.WFC
 {
     /// <summary>A Windows Forms control that displays and edits a document.</summary>
-    public partial class WFCView : UserControl
+    public partial class WFCView : UserControl, IWFCCommandTarget
     {
         private WFCDocument? document;
 
         /// <summary>Gets or sets the associated document, updating its view list.</summary>
         /// <remarks>A view may be unattached before a template assigns its document.</remarks>
+        [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         [AllowNull]
         public WFCDocument Document
@@ -61,17 +62,44 @@ namespace DrSounds.WFC
         {
         }
 
+        /// <summary>
+        /// Called once, after the frame has shown the view with its document, like the MFC <c>CView::OnInitialUpdate</c>
+        /// method. The base implementation does nothing; <see cref="WFCScrollView"/> and <see cref="WFCFormView"/> call
+        /// <see cref="OnUpdate"/>, as MFC does.
+        /// </summary>
+        public virtual void OnInitialUpdate()
+        {
+        }
+
+        /// <summary>Gets the frame that shows this view, like the MFC <c>CWnd::GetParentFrame</c> method.</summary>
+        /// <returns>The frame, or null if the view is not in a frame. With MDI, this is not the child window.</returns>
+        public WFCFrame? GetParentFrame() => FindForm() is { } form ? form as WFCFrame ?? form.MdiParent as WFCFrame : null;
+
+        /// <summary>The commands that were assigned to items of this view in the designer.</summary>
+        internal List<WFCCommandProvider> CommandProviders { get; } = new();
+
+        /// <summary>Called before the frame changes the size of the view.</summary>
+        internal virtual void PrepareForFrame()
+        {
+        }
+
         /// <summary>Gets whether this view can undo an edit.</summary>
+        [Browsable(false)]
         public virtual bool CanUndo => false;
         /// <summary>Gets whether this view can redo an edit.</summary>
+        [Browsable(false)]
         public virtual bool CanRedo => false;
         /// <summary>Gets whether this view can cut its selection.</summary>
+        [Browsable(false)]
         public virtual bool CanCut => false;
         /// <summary>Gets whether this view can copy its selection.</summary>
+        [Browsable(false)]
         public virtual bool CanCopy => false;
         /// <summary>Gets whether this view can paste.</summary>
+        [Browsable(false)]
         public virtual bool CanPaste => false;
         /// <summary>Gets whether this view supports printing and print preview.</summary>
+        [Browsable(false)]
         public virtual bool CanPrint => false;
 
         /// <summary>Undoes an edit in this view.</summary>

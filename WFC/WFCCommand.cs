@@ -7,6 +7,7 @@ namespace DrSounds.WFC
     /// Declare the commands of an application in an enum of its own. All enums share one range of numbers, like the
     /// <c>ID_*</c> constants of MFC, so use values from 1 up to 0xDFFF that are unique in the application.
     /// </remarks>
+    [WFCCommands]
     public enum WFCCommand
     {
         /// <summary>No command. Separators have this value.</summary>
@@ -35,6 +36,16 @@ namespace DrSounds.WFC
         EditUndo = WFCCommandId.EditUndo,
         /// <summary>Redoes the last undone change (<c>ID_EDIT_REDO</c>).</summary>
         EditRedo = WFCCommandId.EditRedo,
+        /// <summary>Lists the toolbars in the submenu of a menu item (<c>ID_VIEW_TOOLBAR</c>).</summary>
+        ViewToolBars = WFCCommandId.ViewToolBars,
+        /// <summary>Arranges the icons of minimized MDI windows (<c>ID_WINDOW_ARRANGE</c>).</summary>
+        WindowArrangeIcons = WFCCommandId.WindowArrangeIcons,
+        /// <summary>Cascades the MDI windows (<c>ID_WINDOW_CASCADE</c>).</summary>
+        WindowCascade = WFCCommandId.WindowCascade,
+        /// <summary>Tiles the MDI windows above each other (<c>ID_WINDOW_TILE_HORZ</c>).</summary>
+        WindowTileHorizontal = WFCCommandId.WindowTileHorizontal,
+        /// <summary>Tiles the MDI windows side by side (<c>ID_WINDOW_TILE_VERT</c>).</summary>
+        WindowTileVertical = WFCCommandId.WindowTileVertical,
         /// <summary>
         /// Shows information about the application (<c>ID_APP_ABOUT</c>). The frame has a menu item for it, but the
         /// application must handle it.

@@ -9,6 +9,7 @@ namespace DrSounds.WFC
         private readonly record struct CommandBinding(int CommandId, bool DisableIfNoHandler);
 
         private readonly Dictionary<ToolStripItem, CommandBinding> boundItems = new();
+        private readonly HashSet<ToolStripItem> hookedItems = new();
         private readonly HashSet<ToolStripDropDown> trackedMenus = new();
 
         /// <summary>
@@ -138,6 +139,11 @@ namespace DrSounds.WFC
                 case WFCCommandId.EditCut: ExecuteEdit(view => view.CanCut, view => view.Cut()); break;
                 case WFCCommandId.EditCopy: ExecuteEdit(view => view.CanCopy, view => view.Copy()); break;
                 case WFCCommandId.EditPaste: ExecuteEdit(view => view.CanPaste, view => view.Paste()); break;
+                case WFCCommandId.ViewToolBars: break;
+                case WFCCommandId.WindowCascade: LayoutMdi(MdiLayout.Cascade); break;
+                case WFCCommandId.WindowTileHorizontal: LayoutMdi(MdiLayout.TileHorizontal); break;
+                case WFCCommandId.WindowTileVertical: LayoutMdi(MdiLayout.TileVertical); break;
+                case WFCCommandId.WindowArrangeIcons: LayoutMdi(MdiLayout.ArrangeIcons); break;
                 case WFCCommandId.AppExit: Close(); break;
                 default: return false;
             }
@@ -147,7 +153,9 @@ namespace DrSounds.WFC
         /// <summary>Gets whether a standard command is enabled, or null if the frame does not implement the command.</summary>
         private bool? IsStandardCommandEnabled(int commandId) => commandId switch
         {
-            WFCCommandId.FileNew or WFCCommandId.FileOpen or WFCCommandId.AppExit => true,
+            WFCCommandId.FileNew or WFCCommandId.FileOpen or WFCCommandId.AppExit or WFCCommandId.ViewToolBars => true,
+            WFCCommandId.WindowCascade or WFCCommandId.WindowTileHorizontal or WFCCommandId.WindowTileVertical
+                or WFCCommandId.WindowArrangeIcons => documentMode == WFCDocumentMode.Mdi,
             WFCCommandId.FileClose or WFCCommandId.FileSave or WFCCommandId.FileSaveAs => ActiveDocument is not null,
             WFCCommandId.FilePrint or WFCCommandId.FilePrintPreview => ActiveView?.CanPrint == true,
             WFCCommandId.EditUndo => ActiveView?.CanUndo == true,
@@ -177,14 +185,22 @@ namespace DrSounds.WFC
             ArgumentNullException.ThrowIfNull(item);
             int commandId = WFCCommandId.From(command);
             ArgumentOutOfRangeException.ThrowIfZero(commandId, nameof(command));
-            bool isNew = !boundItems.ContainsKey(item);
             boundItems[item] = new CommandBinding(commandId, disableIfNoHandler);
-            if (!isNew)
+            FillToolBarsMenu(item);
+            if (!hookedItems.Add(item))
                 return;
 
-            item.Click += (_, _) => OnCommand(new WFCToolBarCommandEventArgs(boundItems[item].CommandId, item));
+            item.Click += (_, _) =>
+            {
+                if (boundItems.TryGetValue(item, out CommandBinding binding))
+                    OnCommand(new WFCToolBarCommandEventArgs(binding.CommandId, item));
+            };
             item.OwnerChanged += (_, _) => TrackMenu(item.Owner);
-            item.Disposed += (_, _) => boundItems.Remove(item);
+            item.Disposed += (_, _) =>
+            {
+                boundItems.Remove(item);
+                hookedItems.Remove(item);
+            };
             TrackMenu(item.Owner);
         }
 
@@ -206,14 +222,23 @@ namespace DrSounds.WFC
         {
             if (!boundItems.TryGetValue(item, out CommandBinding binding))
                 return;
+            FillToolBarsMenu(item);
             WFCToolBarUpdateEventArgs e = new(null, binding.CommandId, item);
             OnUpdateCommandUI(e);
             FinishUpdate(e, binding.DisableIfNoHandler);
         }
 
+        /// <summary>Lists the toolbars in a menu item with <see cref="WFCCommand.ViewToolBars"/>.</summary>
+        private void FillToolBarsMenu(ToolStripItem item)
+        {
+            // The arrow of a submenu is only shown if it has items, so this cannot wait until the submenu opens.
+            if (item is ToolStripMenuItem menuItem && boundItems[item].CommandId == WFCCommandId.ViewToolBars)
+                dockManager.FillMenu(menuItem.DropDownItems);
+        }
+
         private void Application_Idle(object? sender, EventArgs e)
         {
-            if (Visible)
+            if (Visible && !DesignMode)
                 UpdateBoundItems(item => item.Owner is not (null or ToolStripDropDown));
         }
 
@@ -226,7 +251,10 @@ namespace DrSounds.WFC
                 .Reverse()
                 .ToArray();
             if (items.Length == 0 && keys == (Keys.Control | Keys.Y))
-                items = [readyToolStripMenuItem];
+            {
+                items = boundItems.Where(entry => entry.Value.CommandId == WFCCommandId.EditRedo && entry.Key.Owner is not null)
+                    .Select(entry => entry.Key).OfType<ToolStripMenuItem>().Take(1).ToArray();
+            }
 
             foreach (ToolStripMenuItem item in items)
             {
@@ -234,29 +262,37 @@ namespace DrSounds.WFC
                 if (item.Enabled && boundItems.TryGetValue(item, out CommandBinding binding))
                 {
                     OnCommand(new WFCToolBarCommandEventArgs(binding.CommandId, item));
-                    break;
+                    return true;
                 }
             }
-            return items.Length > 0;
+            // A form can contain controls with shortcuts of their own, such as Ctrl+C in a grid.
+            return items.Length > 0 && ActiveView is not WFCFormView;
         }
 
-        private void BindStandardCommands(ToolStripMenuItem close, ToolStripMenuItem preview)
+        private void BindStandardCommands()
         {
-            BindCommand(newToolStripMenuItem, WFCCommand.FileNew);
-            BindCommand(openToolStripMenuItem, WFCCommand.FileOpen);
-            BindCommand(close, WFCCommand.FileClose);
-            BindCommand(saveToolStripMenuItem, WFCCommand.FileSave);
-            BindCommand(saveAsToolStripMenuItem, WFCCommand.FileSaveAs);
-            BindCommand(printToolStripMenuItem, WFCCommand.FilePrint);
-            BindCommand(preview, WFCCommand.FilePrintPreview);
-            BindCommand(exitToolStripMenuItem, WFCCommand.AppExit);
-            BindCommand(undoToolStripMenuItem, WFCCommand.EditUndo);
-            BindCommand(readyToolStripMenuItem, WFCCommand.EditRedo);
-            BindCommand(cutToolStripMenuItem, WFCCommand.EditCut);
-            BindCommand(copyToolStripMenuItem, WFCCommand.EditCopy);
-            BindCommand(pasteToolStripMenuItem1, WFCCommand.EditPaste);
-            // The application may have added a Click handler to this item instead of handling the command.
-            BindCommand(aboutToolStripMenuItem, WFCCommand.AppAbout, false);
+            // The application may have added a Click handler to About instead of handling the command.
+            foreach ((ToolStripMenuItem item, WFCCommand command) in standardMenu.Commands)
+                BindCommand(item, command, command != WFCCommand.AppAbout);
         }
+
+        /// <summary>Connects the toolbars and commands that were designed in the Windows Forms designer.</summary>
+        internal void ConnectDesignedItem(ToolStripItem item, Enum command)
+        {
+            if (item.Owner is WFCToolBarCtrl { DockManager: not null } toolBarCtrl)
+                toolBarCtrl.SetCmdID(toolBarCtrl.Items.IndexOf(item), command);
+            else
+                BindCommand(item, command);
+        }
+
+        internal void DisconnectDesignedItem(ToolStripItem item)
+        {
+            if (item.Owner is WFCToolBarCtrl { DockManager: not null } toolBarCtrl)
+                toolBarCtrl.SetCmdID(toolBarCtrl.Items.IndexOf(item), 0);
+            else
+                UnbindCommand(item);
+        }
+
+        private void UnbindCommand(ToolStripItem item) => boundItems.Remove(item);
     }
 }

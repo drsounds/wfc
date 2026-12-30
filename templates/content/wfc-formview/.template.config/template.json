@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "drsounds",
+  "classifications": [
+    "Windows",
+    "WinForms",
+    "WFC"
+  ],
+  "identity": "DrSounds.WFC.Templates.FormView",
+  "name": "WFC Form View",
+  "shortName": "wfc-formview",
+  "description": "A view that you design like a form, like CFormView in MFC.",
+  "tags": {
+    "language": "C#",
+    "type": "item"
+  },
+  "sourceName": "FormView1",
+  "symbols": {
+    "namespace": {
+      "type": "bind",
+      "binding": "msbuild:RootNamespace",
+      "replaces": "WfcNamespace",
+      "defaultValue": "MyApp"
+    }
+  },
+  "defaultName": "FormView1"
+}

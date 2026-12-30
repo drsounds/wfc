@@ -1,8 +1,8 @@
 namespace DrSounds.WFC.Example
 {
-    public partial class MainForm : Form
+    public partial class AboutDialog : WFCDialog
     {
-        public MainForm()
+        public AboutDialog()
         {
             InitializeComponent();
         }

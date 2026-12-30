@@ -1,0 +1,59 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "drsounds",
+  "classifications": [
+    "Windows",
+    "WinForms",
+    "WFC"
+  ],
+  "identity": "DrSounds.WFC.Templates.Frame",
+  "name": "WFC Frame",
+  "shortName": "wfc-frame",
+  "description": "A main window whose standard menu and toolbars you edit in the Windows Forms designer.",
+  "tags": {
+    "language": "C#",
+    "type": "item"
+  },
+  "sourceName": "MainFrame",
+  "symbols": {
+    "mode": {
+      "type": "parameter",
+      "datatype": "choice",
+      "description": "How the frame shows documents.",
+      "defaultValue": "Tabbed",
+      "choices": [
+        {
+          "choice": "Tabbed",
+          "description": "Each document has a tab."
+        },
+        {
+          "choice": "Mdi",
+          "description": "Each document has a child window."
+        },
+        {
+          "choice": "Sdi",
+          "description": "One document at a time."
+        }
+      ]
+    },
+    "IsTabbed": {
+      "type": "computed",
+      "value": "(mode == \"Tabbed\")"
+    },
+    "IsMdi": {
+      "type": "computed",
+      "value": "(mode == \"Mdi\")"
+    },
+    "IsSdi": {
+      "type": "computed",
+      "value": "(mode == \"Sdi\")"
+    },
+    "namespace": {
+      "type": "bind",
+      "binding": "msbuild:RootNamespace",
+      "replaces": "WfcNamespace",
+      "defaultValue": "MyApp"
+    }
+  },
+  "defaultName": "MainFrame"
+}

@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Creates the package with the templates. The workflow does not publish it. -->
+  <PropertyGroup>
+    <PackageType>Template</PackageType>
+    <PackageId>DrSounds.WFC.Templates</PackageId>
+    <Version>0.1.0</Version>
+    <Title>WFC templates</Title>
+    <Authors>drsounds</Authors>
+    <Description>Templates for Windows Forms applications with WFC, for Visual Studio and dotnet new.</Description>
+    <PackageTags>dotnet-new;templates;winforms;wfc</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/drsounds/wfc</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/drsounds/wfc</RepositoryUrl>
+    <TargetFramework>net10.0</TargetFramework>
+    <IncludeContentInPack>true</IncludeContentInPack>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <ContentTargetFolders>content</ContentTargetFolders>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <NoDefaultExcludes>true</NoDefaultExcludes>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="content/**/*" Exclude="content/**/bin/**;content/**/obj/**" />
+    <None Include="README.md" Pack="true" PackagePath="/" />
+    <None Include="../THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+</Project>

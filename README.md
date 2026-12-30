@@ -30,10 +30,12 @@ and toolbars share.
 WFC brings this to modern .NET. You write a document and a view, and get:
 
 - New, Open, Save, and Save As, with questions about unsaved changes;
-- tabs or MDI windows, and printing with preview;
+- tabs, MDI windows, or one document at a time, and printing with preview;
 - commands that are handled in one place, and that keep menus, toolbars, and
   shortcuts up to date;
-- toolbars that users can dock, float, and customize.
+- toolbars that users can dock, float, and customize;
+- windows, menus, toolbars, views, and dialogs that you edit in the Windows Forms
+  designer.
 
 You do not need to know MFC. Start with the
 [tutorial](#tutorial-create-a-text-document).
@@ -61,7 +63,9 @@ Microsoft, Windows, and MFC are trademarks of Microsoft.
 **Available now**
 
 - ✅ 📄 Document/View framework: documents, views, and document templates (`CDocument`, `CView`, `CDocTemplate`)
-- ✅ 🪟 MDI child windows, or documents in tabs (`CMDIFrameWnd`, `CMDIChildWnd`)
+- ✅ 🪟 MDI child windows, tabs, or one document at a time (`CMDIFrameWnd`, `CMDIChildWnd`, SDI with `CFrameWnd`)
+- ✅ 🎨 Menus and toolbars in the Windows Forms designer, with a command for each item
+- ✅ 📝 Form views, scroll views, and dialogs with data exchange (`CFormView`, `CScrollView`, `CDialog`)
 - ✅ 🧰 Customizable rebars and toolbars that dock, float, and remember their layout (`CReBar`, `CToolBar`)
 - ✅ 🎛️ Command routing with enums, for menus, toolbars, and shortcuts (`ON_COMMAND`, `ON_UPDATE_COMMAND_UI`)
 - ✅ 💾 Binary serialization for loading and saving documents (`CArchive`)
@@ -100,7 +104,8 @@ In the application, select **File > New**, choose the example document, and
 type some text. Use **File > Save** to save it and **File > Open** to load it
 again. The example uses MDI child windows: create multiple documents and use
 the **Window** menu to switch between or arrange them. An asterisk in a window
-title indicates unsaved changes. The example also supports Undo, Redo, Cut,
+title indicates unsaved changes. The **Contact** document type shows a form view.
+The example also supports Undo, Redo, Cut,
 Copy, Paste, Print, and Print Preview.
 
 ## Tutorial: create a text document
@@ -248,8 +253,21 @@ use parameterless constructors by default; set `DocumentFactory` or
 `ViewFactory` when construction needs dependencies. `FileExtension` defaults
 to `.wfc` and must contain only letters and digits after the optional dot.
 
-Documents open in tabs by default. To use MFC-style MDI child windows instead,
-set `UseMdi = true` in `InitInstance` before returning. The Window menu lists
+Documents open in tabs by default. Set `DocumentMode` in `InitInstance` before
+returning to change this, or set it on a frame that you
+[design yourself](#design-the-main-window):
+
+| `WFCDocumentMode` | MFC | Documents |
+| --- | --- | --- |
+| `Tabbed` | | Each document has a tab |
+| `Mdi` | `CMDIFrameWnd` | Each document has a child window. `UseMdi = true` does the same |
+| `Sdi` | `CFrameWnd` | One document at a time |
+
+With `Sdi`, **File > New** and **File > Open** replace the document after asking to
+save changes. If the application has one document type, the frame starts with a
+new document, and **File > New** does not ask for a type.
+
+With MDI, the Window menu lists
 open children and provides cascade, tile, and arrange-icons commands. Closing
 a document or the frame prompts to save modified documents; cancelling keeps
 the affected windows open. File, edit, and print commands act on the active
@@ -259,6 +277,89 @@ To work with documents from code, such as files on the command line, call
 `NewDocument`, `OpenDocument`, and `CloseDocument` of the frame once it is
 shown. `OpenDocument` chooses the template by the file extension, and activates
 a file that is already open.
+
+### Design the main window
+
+`WFCFrame` has a standard menu and toolbar, so an application works without a
+frame of its own. To change them, use a frame that you open in the Windows Forms
+designer. No Visual Studio extension is needed.
+
+![The example frame in the application, with the menu and toolbars from the designer](https://raw.githubusercontent.com/drsounds/wfc/HEAD/docs/designed-frame.png)
+
+The [templates](https://github.com/drsounds/wfc/tree/HEAD/templates) contain a frame
+with the whole standard menu and toolbar as ordinary controls, as a starting point:
+
+```shell
+dotnet new wfc-app --name MyApp --mode Tabbed   # or Mdi, or Sdi
+dotnet new wfc-frame --name MainFrame           # in an existing project
+```
+
+You can then remove, move, rename, and add menu items, toolbars, and buttons as in
+any Windows Forms application. Three things are specific to WFC:
+
+- **CommandId.** A `WFCCommandProvider` on the frame adds this property to all menu
+  items and toolbar buttons. Choose a command from the list, and WFC executes,
+  enables, and checks the item. An item without a command is an ordinary item, with a
+  `Click` event. To list your own commands, put `[WFCCommands]` on their enum and
+  build the project.
+- **UseStandardBars** of the frame is `False`, because the frame has bars of its own.
+  Windows Forms always locks menus and toolbars that a form inherits, so the standard
+  ones cannot be edited in place.
+- **Toolbars** that users can dock, float, and customize are `WFCToolBarCtrl` controls.
+  Set `Dock` to choose the side, and `StartsRow` to `False` to continue the row of the
+  previous toolbar. An ordinary `ToolStrip` stays where you put it.
+
+**View > Toolbars** is a menu item with the command `WFCCommand.ViewToolBars`, which
+fills its submenu. The `Text` of the frame is the name of the application; WFC adds the
+title of the document.
+
+To make an existing form the main window, change its base class to `WFCFrame`, set
+`UseStandardBars` to `False` if it has a menu, add a `WFCCommandProvider`, and return
+the form from `CreateFrame`:
+
+```csharp
+protected override WFCFrame CreateFrame() => new MainFrame { App = this };
+```
+
+If you rename or remove a toolbar or a command later, the toolbars that users have
+customized keep what still exists.
+
+### Design views and dialogs
+
+| MFC | WFC | |
+| --- | --- | --- |
+| `CFormView` | `WFCFormView` | A view that you design like a form |
+| `CFormView` | `WFCFormView<TForm>` | A view that shows an existing `Form` unchanged |
+| `CScrollView` | `WFCScrollView` | A view with `SetScrollSizes` and `OnDraw` |
+| `CDialog` | `WFCDialog` | A `Form` with `OnInitDialog`, `OnOK`, and `DoModal` |
+
+`WFCFormView` and `WFCDialog` transfer data as in MFC. Override `DoDataExchange` once,
+and `UpdateData` uses it in both directions:
+
+```csharp
+protected override void DoDataExchange(WFCDataExchange dx)
+{
+    if (Document is not ContactDocument contact)
+        return;
+    dx.Text(nameTextBox, ref contact.Name);
+    dx.Text(ageTextBox, ref contact.Age);
+    dx.MinMax(contact.Age, 0, 150);
+}
+```
+
+`UpdateData(false)` shows the data, and a form view calls it when the document
+changes. `UpdateData()` reads and validates it, and a dialog calls it when the user
+chooses OK. Check `IsUpdatingData` in events such as `TextChanged`, so that showing a
+document does not count as an edit.
+
+A form that already exists can be a view without any changes:
+
+```csharp
+AddDocTemplate(new WFCMultiDocTemplate<CustomerDocument, WFCFormView<CustomerForm>> { /* ... */ });
+```
+
+It can implement `IWFCDocumentForm` to get the document, and `IWFCCommandTarget` to
+handle commands. If it closes itself, the frame closes the document.
 
 ### 4. Add commands
 
@@ -316,9 +417,11 @@ each side where toolbars dock. The classes correspond to those of MFC:
 | `CFrameWnd::DockControlBar`, `FloatControlBar`, `ShowControlBar` | the same methods of `WFCFrame` |
 | `CControlBar::EnableDocking` | `WFCReBarBand.AllowedSides`, `AllowFloating` |
 | `CFrameWnd::SaveBarState`, `LoadBarState` | the same methods of `WFCFrame`, called automatically |
+| `TOOLBAR` resource | a `WFCToolBarCtrl` in the designer |
 | `CMFCToolBarsCustomizeDialog` | `WFCFrame.ShowCustomizeDialog`, `AddCustomizeCommands` |
 
-As in MFC, derive a frame and create its toolbars in the constructor:
+You can design toolbars, as described [above](#design-the-main-window). To create
+them in code instead, as in MFC, derive a frame and use its constructor:
 
 ```csharp
 using DrSounds.WFC;

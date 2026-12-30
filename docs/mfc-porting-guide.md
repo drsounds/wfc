@@ -77,8 +77,9 @@ namespace is `DrSounds.WFC`.
 ```
 
 Check for a newer version, or use a project reference to `WFC/WFC.csproj`.
-Command routing with `CommandMap`, which this guide uses, is not in version
-0.2.8; until a newer version is published, use a project reference. To
+Command routing with `CommandMap`, `DocumentMode`, `WFCFormView`, `WFCScrollView`,
+`WFCDialog`, and designer support, which this guide uses, are not in version 0.2.8;
+until a newer version is published, use a project reference. To
 compile on Linux or macOS, pass `-p:EnableWindowsTargeting=true`; the
 application itself only runs on Windows.
 
@@ -108,6 +109,7 @@ Each step builds, and can be checked before the next one:
 | `CMultiDocTemplate`, `CSingleDocTemplate` | `WFCMultiDocTemplate<D, V>`, `WFCSingleDocTemplate<D, V>` |
 | `IDR_...` document string | `Title`, `Description`, `FileExtension`, and `Icon` of the template |
 | `CMDIFrameWnd`, `CFrameWnd` | A class derived from `WFCFrame`, returned from `WFCApp.CreateFrame` |
+| SDI application, with `CSingleDocTemplate` and `CFrameWnd` | `DocumentMode = WFCDocumentMode.Sdi` |
 | `CMDIChildWnd` | Created by `WFCFrame` when `UseMdi` is `true`; it cannot be subclassed |
 | `CDocument` | `WFCDocument` |
 | `CDocument::OnNewDocument` | The constructor, or the template's `DocumentFactory` |
@@ -116,9 +118,10 @@ Each step builds, and can be checked before the next one:
 | `GetPathName`, `GetTitle` | `FilePath` (read-only for applications), `Title` |
 | `UpdateAllViews(sender, lHint, pHint)` | `UpdateAllViews(sender, hint)`; use a record or enum as the hint |
 | `CView` | `WFCView`, which is a `UserControl` |
-| `CView::OnInitialUpdate` | `OnLoad`; `Document` is already set. WFC does not call `OnUpdate` there, so do it yourself |
+| `CView::OnInitialUpdate` | `OnInitialUpdate`; `Document` is already set. In `WFCView` itself it does not call `OnUpdate`, unlike in `WFCScrollView`, `WFCFormView`, and MFC |
 | `CView::OnUpdate` | `OnUpdate(document, hint)` |
-| `CView::OnDraw(CDC*)` | A `Draw(Graphics)` method called from both `OnPaint` and `PrintPage` |
+| `CView::OnDraw(CDC*)` | `WFCScrollView.OnDraw(Graphics)`, or a `Draw(Graphics)` method called from `OnPaint`. Call it from `PrintPage` too |
+| `CWnd::GetParentFrame` | `WFCView.GetParentFrame` |
 | `OnPreparePrinting`, `OnPrint` | `CanPrint`, `CreatePrintDocument` |
 | `CWinApp::OpenDocumentFile` | `WFCFrame.OpenDocument(path)`, which also activates a file that is already open |
 | `CDocTemplate::OpenDocumentFile(NULL)`, `OnFileNew` | `WFCFrame.NewDocument(template)` |
@@ -126,8 +129,8 @@ Each step builds, and can be checked before the next one:
 | `CFrameWnd::GetActiveView`, `GetActiveDocument` | The same methods of `WFCFrame` |
 | `CCommandLineInfo`, `ProcessShellCommand`, `CRecentFileList`, `OnDropFiles` | Call `OpenDocument` or `NewDocument`; see [Files at startup](#files-at-startup) |
 | `GetDocument()` | `(MyDocument)Document` |
-| `CScrollView::SetScrollSizes` | `AutoScroll` and `AutoScrollMinSize`; translate by `AutoScrollPosition` |
-| `CFormView` | A `WFCView` with controls |
+| `CScrollView` | `WFCScrollView`, with `SetScrollSizes` in pixels, `GetScrollPosition`, `ScrollToPosition`, and `OnDraw` in content coordinates. Use `ClientToContent` for mouse positions |
+| `CFormView` | `WFCFormView`, designed in the Windows Forms designer. `WFCFormView<TForm>` shows a `Form` |
 | `CEditView`, `CRichEditView`, `CListView`, `CTreeView` | A `WFCView` with a docked `TextBox`, `RichTextBox`, `ListView`, or `TreeView` |
 | `CHtmlView` | A `WFCView` with a WebView2 control |
 | `CSplitterWnd` | A `WFCView` with a `SplitContainer`. Set `Document` of the inner views in `OnLoad` and override `OnCmdMsg` to offer commands to the focused one |
@@ -149,9 +152,9 @@ Each step builds, and can be checked before the next one:
 | `SendMessage(WM_COMMAND, id)` | `WFCFrame.ExecuteCommand(id)`; for `PostMessage`, call it through `BeginInvoke` |
 | `m_bAutoMenuEnable = FALSE` | Not in WFC; a menu item added without `BindCommand` is not updated |
 | `ID_EDIT_*` handlers in the view | `Undo`, `Redo`, `Cut`, `Copy`, `Paste`, and their `Can...` properties, or `CommandMap` |
-| `MENU` resource | `WFCFrame.AddMenuCommand`, or `BindCommand` for an existing item, in menus of `MainMenuStrip` |
+| `MENU` resource | A `MenuStrip` in the designer of the frame, with the `CommandId` of a `WFCCommandProvider` and `UseStandardBars` off; or `AddMenuCommand` and `BindCommand` in code |
 | `ACCELERATORS` resource | The shortcut of `AddMenuCommand`, or `ProcessCmdKey` and `ExecuteCommand` for keys it rejects |
-| `TOOLBAR` resource | `WFCToolBar.LoadToolBar` with the bitmap strip |
+| `TOOLBAR` resource | A `WFCToolBarCtrl` in the designer, or `WFCToolBar.LoadToolBar` with the bitmap strip |
 | `ID_INDICATOR_...`, `CStatusBar` panes | A `ToolStripStatusLabel` with `BindCommand` and an update handler that calls `SetText` |
 
 As in MFC, an item is disabled while nothing on the route handles its command,
@@ -210,16 +213,17 @@ includes them. Use `rect.Width - 1` and `rect.Height - 1` for the same pixels.
 
 | MFC | Windows Forms |
 | --- | --- |
-| `CDialog`, `DoModal() == IDOK` | `Form`, `ShowDialog(this) == DialogResult.OK`, in a `using` statement |
+| `CDialog`, `DoModal() == IDOK` | `WFCDialog`, `DoModal(this) == DialogResult.OK`, in a `using` statement |
 | `Create` (modeless) | `Show(this)` |
-| `DoDataExchange`, `UpdateData(FALSE)` | Set the controls from properties before showing the dialog |
-| `UpdateData(TRUE)`, `DDV_...` | Read and validate in the handler of OK; set `DialogResult = DialogResult.None` to stay open |
-| `OnInitDialog` | The constructor or `OnLoad` |
+| `DoDataExchange(CDataExchange*)`, `UpdateData` | `DoDataExchange(WFCDataExchange)`, `UpdateData`, also in `WFCFormView` |
+| `DDX_Text`, `DDX_Check`, `DDX_Radio`, `DDX_CBIndex`, `DDX_LBIndex` | `dx.Text`, `dx.Check`, `dx.Radio`, `dx.Index`, with a field as `ref` argument |
+| `DDV_MinMaxInt`, `DDV_MaxChars`, `pDX->Fail()` | `dx.MinMax`, `dx.MaxChars`, `dx.Fail(message)` |
+| `OnInitDialog`, `OnOK`, `OnCancel` | The same methods. Return `false` from `OnOK` to stay open instead of not calling the base class |
 | `CFileDialog`, `CColorDialog`, `CFontDialog` | `OpenFileDialog` or `SaveFileDialog`, `ColorDialog`, `FontDialog` |
 | `CPropertySheet`, `CPropertyPage` | `Form` with a `TabControl`; one `UserControl` for each page |
 | `AfxMessageBox` | `MessageBox.Show` with an owner; it does not default to the application name as caption |
 
-Set `AcceptButton` and `CancelButton`, and keep the tab order of the resource.
+Give the buttons the `DialogResult` `OK` or `Cancel`. Set `AcceptButton` and `CancelButton`, and keep the tab order of the resource.
 Dialog units depend on the font. For the usual 8-point MS Shell Dlg at 96 DPI,
 a pixel position is `x * 6 / 4` and `y * 13 / 8`. Prefer a
 `TableLayoutPanel` to fixed positions if the user accepts small differences.
@@ -470,20 +474,21 @@ public class ScribbleView : WFCView
 ### Frame
 
 The frame creates the menu and the toolbar. It does not handle the command,
-because the view does. The frame's own menu items are private, but
-`MainMenuStrip` is public.
+because the view does. `Text` is the name of the application, and the frame adds
+the title of the document.
+
+This example adds to the standard menu in code. If the application has a menu and
+toolbars of its own, port them to a frame in the designer instead, as described in
+[Design the main window](../README.md#design-the-main-window).
 
 ```csharp
-using System.Diagnostics.CodeAnalysis;
 using DrSounds.WFC;
 
 public class ScribbleFrame : WFCFrame
 {
-    private const string AppTitle = "Scribble";
-
     public ScribbleFrame(bool useMdi) : base(useMdi)
     {
-        Text = AppTitle;
+        Text = "Scribble";
 
         ToolStripMenuItem penMenu = new("&Pen");
         AddMenuCommand(penMenu, ScribbleCommand.PenThick, "&Thick Line", Keys.Control | Keys.T);
@@ -497,16 +502,6 @@ public class ScribbleFrame : WFCFrame
             Style = WFCToolBarButtonStyle.Check
         });
         DockControlBarAfter(penBar, StandardToolBar);
-    }
-
-    // The base class writes "WFC" as the application name.
-    [AllowNull]
-    public override string Text
-    {
-        get => base.Text;
-        set => base.Text = value == "WFC" ? AppTitle
-            : value?.EndsWith(" - WFC") == true ? value[..^3] + AppTitle
-            : value;
     }
 }
 ```
@@ -547,8 +542,8 @@ internal static class Program
 
 ### Files at startup
 
-MFC opens the file on the command line, or an empty document. WFC starts without
-a document, so do this in the frame. Recent files and dropped files call
+MFC opens the file on the command line, or an empty document. WFC only creates an
+empty document in SDI mode, so do this in the frame. Recent files and dropped files call
 `OpenDocument` in the same way.
 
 ```csharp
@@ -841,16 +836,16 @@ large parts of `WFCFrame`.
 
 | Missing or different | What to do |
 | --- | --- |
-| **File > New** always shows the template dialog, also for one template | Report it if it matters |
+| **File > New** always shows the template dialog, also for one template, except in SDI mode | Report it if it matters |
 | A document gets one view. There is no **Window > New Window** | Use one `WFCView` with a `SplitContainer` for splitters |
 | The title of a new document is the title of the template, without a number | Set `Title` in the view's `OnLoad` if needed |
-| The window title ends with "WFC", and is "Form1" before the first document | Override `Text`, as in the example |
 | `Icon` of a template is not shown in windows | Set `Icon` of the frame in its constructor |
 | **Help > About** does nothing | Handle `WFCCommand.AppAbout` in the application, as `ID_APP_ABOUT` in MFC |
 | `SetRadio` shows a check mark in menus, not a bullet | Report it if it matters |
 | The route has no document template and no child frame. In a view with several panes, WFC does not know which one is active | Override `OnCmdMsg` |
 | Command descriptions (`ID_...` strings) are not shown in a status bar | Set `ToolTipText` |
-| Ctrl+Z, Y, X, C, V, and P go to the active view first, even if a text box in it or in a toolbar has the focus | Implement `Can...` and the edit methods for the focused control |
+| Ctrl+Z, Y, X, C, V, and P go to the active view first, even if a text box in it or in a toolbar has the focus | Use `WFCFormView`, which passes them to its focused text box, or implement `Can...` and the edit methods |
+| `WFCScrollView` has no mapping modes, and scrolls in pixels | Use `Graphics.PageUnit` and transforms in `OnDraw` |
 | No status bar, dockable panes, or ribbon | Add a `StatusStrip`. `DockControlBar` accepts any control, but gives it a fixed height |
 | `ProfileDirectory` stores toolbars only | Use the registry or your own file for settings |
 | No OLE documents, OLE containers, ODBC, or DAO classes | Ask the user what should replace them |
