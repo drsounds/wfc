@@ -1,0 +1,948 @@
+# Agent guide: port an MFC application to C# with WFC
+
+This guide is for coding agents, and the people who supervise them, that port a
+C++ application written in MFC to C# and Windows Forms with WFC. It gives a
+procedure, translation tables, a worked example, and the places where WFC does
+less than MFC. Read the [README](../README.md) first for the basics of WFC.
+
+## Rules
+
+1. **Preserve behavior.** Port first, improve later. Keep command identifiers,
+   menu texts, shortcuts, file formats, and calculations unless the user asks
+   for a change.
+2. **The C++ source is the specification.** Read the code you are porting,
+   including the `.rc` file and `resource.h`. Do not guess what a handler does
+   from its name.
+3. **Do not invent WFC members.** The library is small. If a member is not in
+   this guide or in the [source](https://github.com/drsounds/wfc/tree/HEAD/WFC),
+   it probably does not exist. Use plain Windows Forms where WFC has no
+   equivalent.
+4. **Do not drop features silently.** Leave a `// TODO(port):` comment with the
+   C++ file and function, and list it in the final report.
+5. **Ask before you decide** whether old files must stay readable, whether to
+   replace a third-party or ActiveX control, and whether to rewrite or wrap a
+   large non-UI C++ engine.
+6. **Build after each step**, and keep the C++ code unchanged as a reference.
+
+## Procedure
+
+### 1. Take an inventory
+
+Run these in the C++ source folder:
+
+```shell
+# Classes and their MFC bases
+grep -rnE 'class .*: *public +C[A-Z]' --include='*.h' .
+# Document templates, and which document, frame, and view belong together
+grep -rnE -A5 'new C(Single|Multi)DocTemplate' --include='*.cpp' .
+# Commands and messages
+grep -rnE '\bON_[A-Z_]+' --include='*.cpp' .
+# File format
+grep -rnE '::Serialize\(|IMPLEMENT_SERIAL|<<|>>' --include='*.cpp' .
+# Settings, threads, and things that need a decision
+grep -rnE 'Get(Profile|PrivateProfile)|WriteProfile|SetRegistryKey|AfxBeginThread|AfxOle|CDatabase|CDaoDatabase|CSocket|LoadLibrary' --include='*.cpp' .
+```
+
+Resource scripts are often UTF-16, which `grep` does not search. Convert a copy
+with `iconv -f UTF-16 -t UTF-8 App.rc`. Old sources may use an ANSI code page
+such as Windows-1252.
+
+Write down, as a table that you tick off as you go:
+
+- each document type with its view, template, and file extension;
+- each command identifier with its handler, its `ON_UPDATE_COMMAND_UI` handler,
+  its menu item, its accelerator, and its toolbar button;
+- each dialog, custom control, and third-party library;
+- the fields of each `Serialize` in order, with their C++ types;
+- whether the project is built with Unicode or MBCS, and 32-bit or 64-bit.
+
+### 2. Create the project
+
+WFC needs Windows and .NET 10. The NuGet package is `DrSounds.WFC` and the
+namespace is `DrSounds.WFC`.
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="DrSounds.WFC" Version="0.3.0" />
+  </ItemGroup>
+</Project>
+```
+
+Check for a newer version, or use a project reference to `WFC/WFC.csproj`. To
+compile on Linux or macOS, pass `-p:EnableWindowsTargeting=true`; the
+application itself only runs on Windows.
+
+### 3. Port in this order
+
+Each step builds, and can be checked before the next one:
+
+1. Data classes and calculations, without any UI. Add unit tests.
+2. Documents and serialization. Test with real files from the old application.
+3. The application class, templates, and an empty view, so the program starts.
+4. Drawing and input of the views.
+5. Commands: menus, shortcuts, toolbars, and their enabled and checked states.
+6. Dialogs.
+7. Printing, clipboard, settings, and the rest.
+8. The [verification](#verification) list.
+
+## Translation tables
+
+### Application, documents, and views
+
+| MFC | WFC or Windows Forms |
+| --- | --- |
+| `CWinApp`, `theApp` | A class derived from `WFCApp`; `Main` calls `new MyApp().Run()` |
+| `CWinApp::InitInstance` | `WFCApp.InitInstance`. Do not create or show the frame there |
+| `CWinApp::ExitInstance` | Code after `Run()` in `Main` |
+| `CWinApp::OnIdle` | `Application.Idle` |
+| `CMultiDocTemplate`, `CSingleDocTemplate` | `WFCMultiDocTemplate<D, V>`, `WFCSingleDocTemplate<D, V>` |
+| `IDR_...` document string | `Title`, `Description`, `FileExtension`, and `Icon` of the template |
+| `CMDIFrameWnd`, `CFrameWnd` | A class derived from `WFCFrame`, returned from `WFCApp.CreateFrame` |
+| `CMDIChildWnd` | Created by `WFCFrame` when `UseMdi` is `true`; it cannot be subclassed |
+| `CDocument` | `WFCDocument` |
+| `CDocument::OnNewDocument` | The constructor, or the template's `DocumentFactory` |
+| `CDocument::DeleteContents` | Reset all fields when `Serialize` loads |
+| `SetModifiedFlag`, `IsModified` | `SetModified`, `IsModified` |
+| `GetPathName`, `GetTitle` | `FilePath` (read-only for applications), `Title` |
+| `UpdateAllViews(sender, lHint, pHint)` | `UpdateAllViews(sender, hint)`; use a record or enum as the hint |
+| `CView` | `WFCView`, which is a `UserControl` |
+| `CView::OnInitialUpdate` | `OnLoad`; `Document` is already set. WFC does not call `OnUpdate` there, so do it yourself |
+| `CView::OnUpdate` | `OnUpdate(document, hint)` |
+| `CView::OnDraw(CDC*)` | A `Draw(Graphics)` method called from both `OnPaint` and `PrintPage` |
+| `OnPreparePrinting`, `OnPrint` | `CanPrint`, `CreatePrintDocument` |
+| `CWinApp::OpenDocumentFile` | `WFCFrame.OpenDocument(path)`, which also activates a file that is already open |
+| `CDocTemplate::OpenDocumentFile(NULL)`, `OnFileNew` | `WFCFrame.NewDocument(template)` |
+| `CDocument::OnCloseDocument`, `SaveModified` | `WFCFrame.CloseDocument(document)` |
+| `CFrameWnd::GetActiveView`, `GetActiveDocument` | The same methods of `WFCFrame` |
+| `CCommandLineInfo`, `ProcessShellCommand`, `CRecentFileList`, `OnDropFiles` | Call `OpenDocument` or `NewDocument`; see [Files at startup](#files-at-startup) |
+| `GetDocument()` | `(MyDocument)Document` |
+| `CScrollView::SetScrollSizes` | `AutoScroll` and `AutoScrollMinSize`; translate by `AutoScrollPosition` |
+| `CFormView` | A `WFCView` with controls |
+| `CEditView`, `CRichEditView`, `CListView`, `CTreeView` | A `WFCView` with a docked `TextBox`, `RichTextBox`, `ListView`, or `TreeView` |
+| `CHtmlView` | A `WFCView` with a WebView2 control |
+| `CSplitterWnd` | A `WFCView` with a `SplitContainer`. Set `Document` of the inner views in `OnLoad` and forward commands to the focused one |
+
+### Commands
+
+| MFC | WFC or Windows Forms |
+| --- | --- |
+| `ID_FILE_NEW`, `ID_EDIT_UNDO`, ... | `WFCCommandId`, with the same values |
+| `ID_...` in `resource.h` | `const int` with the same value. Zero is reserved for separators |
+| `ON_COMMAND` | `WFCFrame.OnCommand`, or `WFCToolBar.Command` for a single toolbar |
+| `ON_UPDATE_COMMAND_UI`, `CCmdUI` | `WFCFrame.OnUpdateCommandUI` for toolbars, `DropDownOpening` for menus |
+| `ON_COMMAND_RANGE` | A `case` with a pattern such as `>= IdFirst and <= IdLast` |
+| Command routing (view, document, frame, application) | Not in WFC; see `ICommandTarget` in the example |
+| `ID_EDIT_*` handlers in the view | `Undo`, `Redo`, `Cut`, `Copy`, `Paste`, and their `Can...` properties |
+| `MENU` resource | Items added to `MainMenuStrip` of the frame |
+| `ACCELERATORS` resource | `ToolStripMenuItem.ShortcutKeys`, or `ProcessCmdKey` for keys it rejects |
+| `TOOLBAR` resource | `WFCToolBar.LoadToolBar` with the bitmap strip |
+
+The toolbar classes have a [table of their own](../README.md#4-add-toolbars).
+
+### Window messages
+
+| MFC | Windows Forms |
+| --- | --- |
+| `ON_WM_PAINT`, `ON_WM_ERASEBKGND` | `OnPaint`, `OnPaintBackground`; set `DoubleBuffered` instead of using a memory DC |
+| `ON_WM_SIZE` | `OnResize`; set `ResizeRedraw` if the class used `CS_HREDRAW` |
+| `ON_WM_LBUTTONDOWN`, `ON_WM_MOUSEMOVE`, ... | `OnMouseDown`, `OnMouseMove`; check `e.Button` |
+| `SetCapture`, `ON_WM_CAPTURECHANGED` | Automatic while a button is down; `OnMouseCaptureChanged` |
+| `ON_WM_KEYDOWN`, `ON_WM_CHAR` | `OnKeyDown`, `OnKeyPress`; override `IsInputKey` to receive the arrow keys |
+| `ON_WM_TIMER`, `SetTimer` | `System.Windows.Forms.Timer` |
+| `ON_WM_SETCURSOR` | The `Cursor` property |
+| `ON_WM_CREATE`, `ON_WM_DESTROY` | The constructor or `OnLoad`; `Dispose` |
+| `ON_BN_CLICKED`, `ON_EN_CHANGE`, `ON_CBN_SELCHANGE` | `Click`, `TextChanged`, `SelectedIndexChanged` |
+| `ON_NOTIFY` | The matching event of the control |
+| `ON_MESSAGE`, `PostMessage` to own window | A method, called through `BeginInvoke` if it was posted |
+| `ON_REGISTERED_MESSAGE`, messages from other processes | Override `WndProc` |
+| `Invalidate`, `InvalidateRect`, `UpdateWindow` | `Invalidate`, `Invalidate(Rectangle)`, `Update` |
+
+Call the base method in overrides of `On...` methods. Setting `Text` or
+`SelectedIndex` in code raises the change events, so guard refreshes with a flag
+as `ExampleView` does.
+
+### Drawing
+
+| MFC | Windows Forms |
+| --- | --- |
+| `CPaintDC`, `CDC*` | `e.Graphics`. Use `CreateGraphics` only for measuring |
+| `CPen`, `CBrush`, `CFont`, `SelectObject` | `Pen`, `Brush`, `Font` passed to each call; create them in a `using` statement |
+| `COLORREF`, `RGB(r, g, b)` | `Color.FromArgb(r, g, b)`; convert stored values with `ColorTranslator.FromWin32` |
+| `MoveTo`, `LineTo`, `Polyline` | `DrawLine`, `DrawLines` (at least two points) |
+| `Rectangle`, `Ellipse` | `FillRectangle` and then `DrawRectangle`, and so on |
+| `TextOut`, `DrawText` | `TextRenderer.DrawText` on screen, `Graphics.DrawString` when printing |
+| `SetMapMode`, `SetViewportOrg` | `PageUnit`, `PageScale`, `TranslateTransform`. The y axis of `MM_LOMETRIC` and similar modes points up |
+| `BitBlt`, `StretchBlt` | `DrawImage` |
+| `SetROP2(R2_NOT)` for rubber bands | Store the rectangle, call `Invalidate`, and draw it in `OnPaint` |
+| `SaveDC`, `RestoreDC` | `Save`, `Restore` |
+
+GDI excludes the right and bottom edge of a rectangle, while `DrawRectangle`
+includes them. Use `rect.Width - 1` and `rect.Height - 1` for the same pixels.
+
+### Dialogs
+
+| MFC | Windows Forms |
+| --- | --- |
+| `CDialog`, `DoModal() == IDOK` | `Form`, `ShowDialog(this) == DialogResult.OK`, in a `using` statement |
+| `Create` (modeless) | `Show(this)` |
+| `DoDataExchange`, `UpdateData(FALSE)` | Set the controls from properties before showing the dialog |
+| `UpdateData(TRUE)`, `DDV_...` | Read and validate in the handler of OK; set `DialogResult = DialogResult.None` to stay open |
+| `OnInitDialog` | The constructor or `OnLoad` |
+| `CFileDialog`, `CColorDialog`, `CFontDialog` | `OpenFileDialog` or `SaveFileDialog`, `ColorDialog`, `FontDialog` |
+| `CPropertySheet`, `CPropertyPage` | `Form` with a `TabControl`; one `UserControl` for each page |
+| `AfxMessageBox` | `MessageBox.Show` with an owner; it does not default to the application name as caption |
+
+Set `AcceptButton` and `CancelButton`, and keep the tab order of the resource.
+Dialog units depend on the font. For the usual 8-point MS Shell Dlg at 96 DPI,
+a pixel position is `x * 6 / 4` and `y * 13 / 8`. Prefer a
+`TableLayoutPanel` to fixed positions if the user accepts small differences.
+
+### Types and utilities
+
+| C++ and MFC | C# |
+| --- | --- |
+| `long`, `LONG`, `INT` | `int`. In Windows C++, `long` has 32 bits |
+| `DWORD`, `UINT`, `WORD`, `BYTE` | `uint`, `uint`, `ushort`, `byte` |
+| `BOOL`, `bool` | `bool`. In files, `BOOL` has 4 bytes and `bool` has 1 |
+| `char` | `sbyte` or `byte` for data, `char` for text. C# `char` has 16 bits |
+| `LONGLONG`, `__int64`, `float` | `long`, `long`, `float` |
+| `CString` | `string`. It is immutable, so assign results; `Format` becomes interpolation |
+| `CArray`, `CList`, `CObArray`, `CPtrList` | `List<T>`; replace `POSITION` loops with `foreach` |
+| `CMap` | `Dictionary<TKey, TValue>` |
+| `CPoint`, `CSize`, `CRect` | `Point`, `Size`, `Rectangle`. `CRect(l, t, r, b)` is `Rectangle.FromLTRB` |
+| `CTime`, `COleDateTime`, `CTimeSpan` | `DateTime`, `DateTime.FromOADate`, `TimeSpan` |
+| `CFile`, `CStdioFile`, `CFileException` | `FileStream`, `StreamReader` or `StreamWriter`, `IOException` |
+| `GetProfileInt`, `WriteProfileString` | `Registry.CurrentUser`, under `Software\<company>\<application>\<section>` |
+| `AfxBeginThread` | `Task.Run`; use `await` or `BeginInvoke` to update controls |
+| `CSyncObject`, `CCriticalSection` | `lock` |
+| `ASSERT`, `VERIFY`, `TRACE` | `Debug.Assert`, a normal call and check, `Debug.WriteLine` |
+| `DECLARE_DYNCREATE`, `RUNTIME_CLASS` | Generic type parameters or `typeof` |
+
+- Structs that are copied by value in C++ become shared references if you
+  translate them to classes. Use a `record struct`, or copy explicitly.
+- Code in destructors that releases files, handles, or GDI objects belongs in
+  `Dispose`, and every owner needs `using` or its own `Dispose`.
+- Format and parse numbers in files and settings with
+  `CultureInfo.InvariantCulture`. `CString::Format` normally uses a period,
+  while C# follows the user's culture.
+- A large, tested C++ engine without UI can stay in C++ behind a C interface
+  and `LibraryImport`. Port the UI first, and rewrite the engine only if the
+  user wants that.
+
+## Worked example
+
+This is a small version of the MFC *Scribble* tutorial. The parts are complete:
+together they form an application.
+
+The C++ code:
+
+```cpp
+void CScribbleDoc::Serialize(CArchive& ar)
+{
+    if (ar.IsStoring())
+        ar << m_nPenWidth;
+    else
+        ar >> m_nPenWidth;
+    m_strokeList.Serialize(ar);   // CTypedPtrList<CObList, CStroke*>
+}
+
+BEGIN_MESSAGE_MAP(CScribbleView, CView)
+    ON_WM_LBUTTONDOWN()
+    ON_WM_MOUSEMOVE()
+    ON_COMMAND(ID_PEN_THICK, OnPenThick)
+    ON_UPDATE_COMMAND_UI(ID_PEN_THICK, OnUpdatePenThick)
+END_MESSAGE_MAP()
+
+void CScribbleView::OnUpdatePenThick(CCmdUI* pCmdUI)
+{
+    pCmdUI->SetCheck(GetDocument()->m_nPenWidth > 2);
+}
+```
+
+### Document
+
+`Serialize` runs for both loading and storing. `WFCArchive` has no operators and
+no collection support, so write a count and then the items.
+
+```csharp
+using DrSounds.WFC;
+
+public sealed class Stroke
+{
+    public int PenWidth;
+    public List<Point> Points { get; } = new();
+}
+
+public class ScribbleDocument : WFCDocument
+{
+    private const int FormatVersion = 1;
+
+    public int PenWidth { get; set; } = 2;
+    public List<Stroke> Strokes { get; } = new();
+
+    public override void Serialize(WFCArchive archive)
+    {
+        int version = FormatVersion;
+        archive.Serialize(ref version);
+        if (version != FormatVersion)
+            throw new InvalidDataException($"File version {version} is not supported.");
+
+        int penWidth = PenWidth;
+        archive.Serialize(ref penWidth);
+        int strokeCount = Strokes.Count;
+        archive.Serialize(ref strokeCount);
+
+        if (archive.IsLoading)
+        {
+            PenWidth = penWidth;
+            Strokes.Clear();
+        }
+        for (int i = 0; i < strokeCount; i++)
+        {
+            Stroke stroke = archive.IsLoading ? new Stroke() : Strokes[i];
+            SerializeStroke(archive, stroke);
+            if (archive.IsLoading)
+                Strokes.Add(stroke);
+        }
+    }
+
+    private static void SerializeStroke(WFCArchive archive, Stroke stroke)
+    {
+        archive.Serialize(ref stroke.PenWidth);
+        int pointCount = stroke.Points.Count;
+        archive.Serialize(ref pointCount);
+        for (int i = 0; i < pointCount; i++)
+        {
+            Point point = archive.IsLoading ? default : stroke.Points[i];
+            int x = point.X, y = point.Y;
+            archive.Serialize(ref x);
+            archive.Serialize(ref y);
+            if (archive.IsLoading)
+                stroke.Points.Add(new Point(x, y));
+        }
+    }
+}
+```
+
+### Command routing
+
+MFC offers a command to the view before the frame. WFC does not, so give the
+views an interface that the frame calls:
+
+```csharp
+public static class CommandId
+{
+    // Keep the values of resource.h.
+    public const int PenThick = 32771;
+}
+
+public interface ICommandTarget
+{
+    /// <summary>Returns false if this object does not handle the command.</summary>
+    bool QueryCommand(int commandId, out bool enabled, out bool isChecked);
+
+    void ExecuteCommand(int commandId);
+}
+```
+
+### View
+
+```csharp
+using System.Drawing.Printing;
+using DrSounds.WFC;
+
+public class ScribbleView : WFCView, ICommandTarget
+{
+    private Stroke? current;
+
+    public ScribbleView()
+    {
+        DoubleBuffered = true;
+        ResizeRedraw = true;
+    }
+
+    private ScribbleDocument? Scribble => Document as ScribbleDocument;
+
+    // OnUpdate
+    public override void OnUpdate(WFCDocument document, object? hint) => Invalidate();
+
+    // OnDraw, for the screen and the printer
+    private void Draw(Graphics graphics)
+    {
+        if (Scribble is not { } document)
+            return;
+        foreach (Stroke stroke in document.Strokes)
+        {
+            using Pen pen = new(Color.Black, stroke.PenWidth);
+            if (stroke.Points.Count > 1)
+                graphics.DrawLines(pen, stroke.Points.ToArray());
+        }
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        Draw(e.Graphics);
+    }
+
+    // OnLButtonDown
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if (e.Button != MouseButtons.Left || Scribble is not { } document)
+            return;
+        current = new Stroke { PenWidth = document.PenWidth };
+        current.Points.Add(e.Location);
+        document.Strokes.Add(current);
+        document.SetModified();
+    }
+
+    // OnMouseMove
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        if (current is null)
+            return;
+        current.Points.Add(e.Location);
+        Invalidate();
+        Scribble?.UpdateAllViews(this);
+    }
+
+    // Also raised after the button is released, like WM_CAPTURECHANGED.
+    protected override void OnMouseCaptureChanged(EventArgs e)
+    {
+        base.OnMouseCaptureChanged(e);
+        current = null;
+    }
+
+    public override bool CanPrint => Scribble is not null;
+
+    public override PrintDocument CreatePrintDocument()
+    {
+        PrintDocument printDocument = new() { DocumentName = Document.Title };
+        printDocument.PrintPage += (_, e) =>
+        {
+            if (e.Graphics is not { } graphics)
+                return;
+            graphics.TranslateTransform(e.MarginBounds.Left, e.MarginBounds.Top);
+            Draw(graphics);
+        };
+        return printDocument;
+    }
+
+    // OnUpdatePenThick
+    public bool QueryCommand(int commandId, out bool enabled, out bool isChecked)
+    {
+        enabled = Scribble is not null;
+        isChecked = Scribble?.PenWidth > 2;
+        return commandId == CommandId.PenThick;
+    }
+
+    // OnPenThick
+    public void ExecuteCommand(int commandId)
+    {
+        if (commandId == CommandId.PenThick && Scribble is { } document)
+        {
+            document.PenWidth = document.PenWidth > 2 ? 2 : 5;
+            document.SetModified();
+        }
+    }
+}
+```
+
+### Frame
+
+The frame's own menu items are private, but `MainMenuStrip` is public. The menu
+and the toolbar share one implementation of each command.
+
+```csharp
+using System.Diagnostics.CodeAnalysis;
+using DrSounds.WFC;
+
+public class ScribbleFrame : WFCFrame
+{
+    private const string AppTitle = "Scribble";
+
+    public ScribbleFrame(bool useMdi) : base(useMdi)
+    {
+        Text = AppTitle;
+
+        ToolStripMenuItem penMenu = new("&Pen");
+        AddMenuCommand(penMenu, CommandId.PenThick, "&Thick Line", Keys.Control | Keys.T);
+        MainMenuStrip!.Items.Insert(2, penMenu);
+        TrackMenuState(penMenu);
+
+        WFCToolBar penBar = new() { Name = "Pen", Title = "Pen" };
+        penBar.ToolBarCtrl.AddButtons(new WFCToolBarButton
+        {
+            CommandId = CommandId.PenThick,
+            Text = "Thick",
+            Style = WFCToolBarButtonStyle.Check
+        });
+        DockControlBarAfter(penBar, StandardToolBar);
+    }
+
+    // The base class writes "WFC" as the application name.
+    [AllowNull]
+    public override string Text
+    {
+        get => base.Text;
+        set => base.Text = value == "WFC" ? AppTitle
+            : value?.EndsWith(" - WFC") == true ? value[..^3] + AppTitle
+            : value;
+    }
+
+    private ICommandTarget? Target => GetActiveView() as ICommandTarget;
+
+    protected override void OnCommand(WFCToolBarCommandEventArgs e)
+    {
+        // Check the state again, because a shortcut can arrive before the state is updated.
+        if (Target is { } target && target.QueryCommand(e.CommandId, out bool enabled, out _))
+        {
+            if (enabled)
+                target.ExecuteCommand(e.CommandId);
+            return;
+        }
+        base.OnCommand(e);
+    }
+
+    protected override void OnUpdateCommandUI(WFCToolBarUpdateEventArgs e)
+    {
+        base.OnUpdateCommandUI(e);
+        if (e.CommandId < WFCCommandId.FileNew)
+        {
+            QueryState(e.CommandId, out bool enabled, out bool isChecked);
+            e.Enable(enabled);
+            e.SetCheck(isChecked ? CheckState.Checked : CheckState.Unchecked);
+        }
+    }
+
+    // Like MFC, a command that nothing handles is disabled.
+    private void QueryState(int commandId, out bool enabled, out bool isChecked)
+    {
+        enabled = isChecked = false;
+        if (Target is not { } target || !target.QueryCommand(commandId, out enabled, out isChecked))
+            enabled = isChecked = false;
+    }
+
+    private void AddMenuCommand(ToolStripMenuItem menu, int commandId, string text, Keys shortcut = Keys.None)
+    {
+        ToolStripMenuItem item = new(text) { Tag = commandId, ShortcutKeys = shortcut };
+        item.Click += (_, _) => OnCommand(new WFCToolBarCommandEventArgs(commandId, item));
+        menu.DropDownItems.Add(item);
+    }
+
+    private void TrackMenuState(ToolStripMenuItem menu)
+    {
+        menu.DropDownOpening += (_, _) =>
+        {
+            foreach (ToolStripMenuItem item in menu.DropDownItems.OfType<ToolStripMenuItem>())
+                if (item.Tag is int commandId)
+                {
+                    QueryState(commandId, out bool enabled, out bool isChecked);
+                    item.Enabled = enabled;
+                    item.Checked = isChecked;
+                }
+        };
+        // The shortcut of a disabled item does not work, so do not leave a stale state behind.
+        menu.DropDownClosed += (_, _) =>
+        {
+            foreach (ToolStripMenuItem item in menu.DropDownItems.OfType<ToolStripMenuItem>())
+                item.Enabled = true;
+        };
+    }
+}
+```
+
+If the frame or the application handles commands too, add their identifiers to
+`QueryState` and `OnCommand` after the view.
+
+### Application
+
+```csharp
+using DrSounds.WFC;
+
+public class ScribbleApp : WFCApp
+{
+    public override bool InitInstance()
+    {
+        UseMdi = true;
+        AddDocTemplate(new WFCMultiDocTemplate<ScribbleDocument, ScribbleView>
+        {
+            Icon = SystemIcons.Application,
+            Title = "Scribble",
+            Description = "A drawing",
+            FileExtension = ".scb"
+        });
+        return true;
+    }
+
+    protected override WFCFrame CreateFrame() => new ScribbleFrame(UseMdi) { App = this };
+}
+
+internal static class Program
+{
+    [STAThread]
+    private static void Main()
+    {
+        ApplicationConfiguration.Initialize();
+        new ScribbleApp().Run();
+    }
+}
+```
+
+### Files at startup
+
+MFC opens the file on the command line, or an empty document. WFC starts without
+a document, so do this in the frame. Recent files and dropped files call
+`OpenDocument` in the same way.
+
+```csharp
+using DrSounds.WFC;
+
+public class ScribbleStartupFrame(bool useMdi) : ScribbleFrame(useMdi)
+{
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        string[] files = Environment.GetCommandLineArgs()[1..];
+        foreach (string file in files)
+            OpenDocument(file);
+        if (files.Length == 0)
+            NewDocument(App.DocTemplates[0]);
+    }
+}
+```
+
+## Files of the old application
+
+`WFCArchive` is **not** compatible with `CArchive`: strings and counts are
+encoded differently, and it has no object tags. Ask the user which of these they
+need:
+
+- **New format only.** Use `WFCArchive` and a new file extension, so that old
+  files are not opened by mistake.
+- **Import.** Read old files with the reader below, and save in the new format.
+- **Same format.** Read and write the `CArchive` format. This is required if the
+  old and new applications share files.
+
+The `CArchive` format is little-endian:
+
+| Value | Bytes |
+| --- | --- |
+| `int`, `long`, `DWORD`, `BOOL`, `COLORREF`, `float` | 4 |
+| `WORD`, `short`; `BYTE`, `char`, `bool`; `double`, `LONGLONG` | 2; 1; 8 |
+| `CPoint`, `CSize`; `CRect` | 8; 16, as left, top, right, bottom |
+| `CString`, MBCS build | Length, and then characters in the ANSI code page |
+| `CString`, Unicode build | `FF FE FF`, length, and then UTF-16 characters |
+| Length of a string | 1 byte; or `FF` and a `WORD`; or `FF FF FF` and a `DWORD` |
+| `WriteCount`, used by `CArray`, `CList`, `CObList`, ... | `WORD`; or `FF FF` and a `DWORD` |
+| `CObject*`, also in `CObList` and `CObArray` | A tag, for a new class also its schema and name, and then the object's data |
+| Objects that are embedded, and `m_member.Serialize(ar)` | Only the data |
+
+`CArray<T>` writes the raw memory of its elements by default, including padding,
+unless the application specializes `SerializeElements`. The same applies to
+`ar.Write(&data, sizeof(data))`. Check the layout of the struct, its
+`#pragma pack`, and whether the old application was 32-bit or 64-bit.
+
+[TN002](https://learn.microsoft.com/cpp/mfc/tn002-persistent-object-data-format)
+documents the object tags. The encoding of strings and counts is an
+implementation detail of MFC, so test with real files before relying on it.
+
+```csharp
+using System.Text;
+
+/// <summary>Reads files that were written by an MFC CArchive.</summary>
+public sealed class MfcArchiveReader(Stream stream, int ansiCodePage = 1252)
+{
+    private readonly BinaryReader reader = new(stream);
+    private readonly Encoding ansi = GetAnsiEncoding(ansiCodePage);
+    // CArchive numbers classes and objects in one sequence, where zero is null.
+    private readonly List<object?> map = [null];
+
+    public byte ReadByte() => reader.ReadByte();
+    public ushort ReadWord() => reader.ReadUInt16();
+    public int ReadInt32() => reader.ReadInt32();
+    public uint ReadDWord() => reader.ReadUInt32();
+    public long ReadInt64() => reader.ReadInt64();
+    public float ReadSingle() => reader.ReadSingle();
+    public double ReadDouble() => reader.ReadDouble();
+    public bool ReadBool4() => reader.ReadInt32() != 0;
+
+    /// <summary>Reads a CString from an MBCS or Unicode build.</summary>
+    public string ReadCString()
+    {
+        bool unicode = false;
+        long length = reader.ReadByte();
+        if (length == 0xFF)
+        {
+            length = reader.ReadUInt16();
+            if (length == 0xFFFE)
+            {
+                unicode = true;
+                length = reader.ReadByte();
+                if (length == 0xFF)
+                    length = reader.ReadUInt16();
+            }
+            if (length == 0xFFFF)
+                length = reader.ReadUInt32();
+        }
+        byte[] bytes = ReadBytes(unicode ? length * 2 : length);
+        return (unicode ? Encoding.Unicode : ansi).GetString(bytes);
+    }
+
+    /// <summary>Reads a value written by CArchive::WriteCount.</summary>
+    public int ReadCount()
+    {
+        uint count = reader.ReadUInt16();
+        if (count == 0xFFFF)
+            count = reader.ReadUInt32();
+        return checked((int)count);
+    }
+
+    /// <summary>Reads a CObject pointer.</summary>
+    /// <param name="create">Creates an object for a C++ class name and schema.</param>
+    /// <param name="load">Loads the object, like its Serialize method.</param>
+    public T? ReadObject<T>(Func<string, int, T> create, Action<T> load) where T : class
+    {
+        ushort shortTag = reader.ReadUInt16();
+        uint tag = shortTag == 0x7FFF
+            ? reader.ReadUInt32()
+            : ((shortTag & 0x8000u) << 16) | (shortTag & 0x7FFFu);
+        if ((tag & 0x80000000) == 0)
+            return (T?)map[checked((int)tag)];
+
+        (string Name, int Schema) type;
+        if (shortTag == 0xFFFF)
+        {
+            int schema = reader.ReadUInt16();
+            type = (Encoding.ASCII.GetString(ReadBytes(reader.ReadUInt16())), schema);
+            map.Add(type);
+        }
+        else
+        {
+            type = ((string, int))map[(int)(tag & 0x7FFFFFFF)]!;
+        }
+
+        T value = create(type.Name, type.Schema);
+        // The object gets its number before its contents, which can refer to it.
+        map.Add(value);
+        load(value);
+        return value;
+    }
+
+    private byte[] ReadBytes(long count)
+    {
+        byte[] bytes = reader.ReadBytes(checked((int)count));
+        return bytes.Length == count ? bytes : throw new EndOfStreamException();
+    }
+
+    internal static Encoding GetAnsiEncoding(int codePage)
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        return Encoding.GetEncoding(codePage);
+    }
+}
+
+/// <summary>Writes the simple values of the MFC CArchive format.</summary>
+public sealed class MfcArchiveWriter(Stream stream, bool unicode, int ansiCodePage = 1252)
+{
+    private readonly BinaryWriter writer = new(stream);
+    private readonly Encoding encoding = unicode ? Encoding.Unicode : MfcArchiveReader.GetAnsiEncoding(ansiCodePage);
+
+    // The overloads of BinaryWriter use the same encoding as CArchive for numbers.
+    public BinaryWriter Numbers => writer;
+
+    public void WriteBool4(bool value) => writer.Write(value ? 1 : 0);
+
+    public void WriteCString(string value)
+    {
+        byte[] bytes = encoding.GetBytes(value);
+        int length = unicode ? value.Length : bytes.Length;
+        if (unicode)
+        {
+            writer.Write((byte)0xFF);
+            writer.Write((ushort)0xFFFE);
+        }
+        if (length < 0xFF)
+            writer.Write((byte)length);
+        else
+        {
+            writer.Write((byte)0xFF);
+            if (length < 0xFFFE)
+                writer.Write((ushort)length);
+            else
+            {
+                writer.Write((ushort)0xFFFF);
+                writer.Write(length);
+            }
+        }
+        writer.Write(bytes);
+    }
+
+    public void WriteCount(int count)
+    {
+        if (count < 0xFFFF)
+            writer.Write((ushort)count);
+        else
+        {
+            writer.Write((ushort)0xFFFF);
+            writer.Write(count);
+        }
+    }
+}
+```
+
+A stroke list, which is a `CObList` of `CStroke` objects, is then read as follows.
+`CStroke::Serialize` stores its pen width as a `WORD` and its points as a
+`CArray<CPoint, CPoint>`:
+
+```csharp
+public static class ScribbleImport
+{
+    public static void LoadStrokes(MfcArchiveReader archive, List<Stroke> strokes)
+    {
+        strokes.Clear();
+        int count = archive.ReadCount();
+        for (int i = 0; i < count; i++)
+        {
+            Stroke? stroke = archive.ReadObject(CreateObject, value =>
+            {
+                value.PenWidth = archive.ReadWord();
+                int pointCount = archive.ReadCount();
+                for (int j = 0; j < pointCount; j++)
+                    value.Points.Add(new Point(archive.ReadInt32(), archive.ReadInt32()));
+            });
+            if (stroke is not null)
+                strokes.Add(stroke);
+        }
+    }
+
+    private static Stroke CreateObject(string className, int schema) => className == "CStroke"
+        ? new Stroke()
+        : throw new InvalidDataException($"Unexpected class {className}, schema {schema}.");
+}
+```
+
+### Connect the format to a template
+
+`WFCArchive` does not expose its stream, and applications cannot set
+`WFCDocument.FilePath`. To use another format for a document type, derive a
+template, let the base class do its bookkeeping, and make `Serialize` of the
+document do nothing:
+
+```csharp
+using DrSounds.WFC;
+
+public interface ICustomFormat
+{
+    void Load(Stream stream);
+    void Store(Stream stream);
+}
+
+/// <summary>A template for documents whose Serialize method is empty.</summary>
+public class CustomFormatDocTemplate<D, V> : WFCMultiDocTemplate<D, V>
+    where D : WFCDocument, ICustomFormat
+    where V : WFCView
+{
+    public override WFCDocument OpenDocument(string filePath)
+    {
+        D document = (D)base.OpenDocument(filePath);
+        using FileStream stream = File.OpenRead(filePath);
+        document.Load(stream);
+        document.SetModified(false);
+        return document;
+    }
+
+    public override void SaveDocument(WFCDocument document, string filePath)
+    {
+        // Finish storing before the base class truncates the file.
+        using MemoryStream buffer = new();
+        ((D)document).Store(buffer);
+        base.SaveDocument(document, filePath);
+        try
+        {
+            File.WriteAllBytes(filePath, buffer.ToArray());
+        }
+        catch
+        {
+            document.SetModified();
+            throw;
+        }
+    }
+}
+```
+
+The same template works for text, XML, and other formats that do not use
+`CArchive`.
+
+## Where WFC does less than MFC
+
+This describes version 0.3.0. `NewDocument`,
+`OpenDocument`, `CloseDocument`, and the question about unsaved changes with
+tabs are not in version 0.2.0. Check the source before you work around something,
+because it may have been added since. If the application needs a feature that is
+missing here, tell the user, and suggest adding it to WFC instead of copying
+large parts of `WFCFrame`.
+
+| Missing or different | What to do |
+| --- | --- |
+| **File > New** always shows the template dialog, also for one template | Report it if it matters |
+| A document gets one view. There is no **Window > New Window** | Use one `WFCView` with a `SplitContainer` for splitters |
+| The title of a new document is the title of the template, without a number | Set `Title` in the view's `OnLoad` if needed |
+| The window title ends with "WFC", and is "Form1" before the first document | Override `Text`, as in the example |
+| `Icon` of a template is not shown in windows | Set `Icon` of the frame in its constructor |
+| **Help > About** does nothing | Add a handler through `MainMenuStrip`: `helpToolStripMenuItem`, `aboutToolStripMenuItem` |
+| Menus are not updated by `OnUpdateCommandUI` | Use `DropDownOpening`, as in the example |
+| Ctrl+Z, Y, X, C, V, and P go to the active view first, even if a text box in it or in a toolbar has the focus | Implement `Can...` and the edit methods for the focused control |
+| No status bar, dockable panes, or ribbon | Add a `StatusStrip`. `DockControlBar` accepts any control, but gives it a fixed height |
+| `ProfileDirectory` stores toolbars only | Use the registry or your own file for settings |
+| No OLE documents, OLE containers, ODBC, or DAO classes | Ask the user what should replace them |
+
+## Common mistakes
+
+- Creating a document with `new` needs `Title`, which is `required`: for example
+  `DocumentFactory = () => new MyDocument { Title = "" }`. The template replaces
+  the title.
+- Calling `SetModified` in `Serialize` or while a view loads its controls marks
+  an unchanged document as modified.
+- Forgetting to call `UpdateAllViews` after changing the document in a command.
+- Changing the order or type of serialized fields without a new version number.
+- Reusing a command identifier. The saved toolbars refer to it.
+- Accessing controls from a background thread. MFC often tolerated it through
+  raw handles; Windows Forms does not.
+- Relying on integer overflow or on implicit narrowing without checking the C++
+  types. C# needs explicit casts, and `unchecked` in constant expressions.
+- Letting the text layout of a port differ because of DPI.
+  `ApplicationConfiguration.Initialize` makes the application aware of the
+  system DPI by default, while many MFC applications are not aware of it. Test
+  at 100% and 150%.
+
+## Verification
+
+Compare with the old application, not only with the source. If you cannot run
+Windows applications, say so in the report, and give the user this list:
+
+- [ ] The solution builds without errors or new warnings.
+- [ ] Every row of the inventory is ported or listed as missing.
+- [ ] Old files open with the same content, or are rejected with a clear message.
+- [ ] Saving, closing, and reopening a document keeps all its content. In the
+      same-format case, an unchanged file is byte-for-byte equal after saving.
+- [ ] Closing with unsaved changes asks to save, and Cancel keeps the window.
+- [ ] Every menu item, shortcut, and toolbar button works, and is enabled and
+      checked in the same situations as before.
+- [ ] Two open documents do not affect each other.
+- [ ] Printing and preview match, including the page count.
+- [ ] Dialogs validate the same input, and Esc and Enter work.
+- [ ] The application works at 150% scaling and with a non-English culture.
+
+End with a report that lists what was ported, what is missing and why, the
+decisions the user made, what you tested and how, and what you did not test.

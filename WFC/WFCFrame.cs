@@ -42,6 +42,9 @@ namespace DrSounds.WFC
                 tableLayoutPanel1.Controls.Add(documentTabs, 0, 0);
                 documentTabs.SelectedIndexChanged += documentTabs_SelectedIndexChanged;
             }
+            ToolStripMenuItem close = new("Close") { ShortcutKeys = Keys.Control | Keys.F4 };
+            fileToolStripMenuItem.DropDownItems.Insert(fileToolStripMenuItem.DropDownItems.IndexOf(openToolStripMenuItem) + 1, close);
+            close.Click += (_, _) => CloseActiveDocument();
             ToolStripMenuItem preview = new("Print Preview");
             fileToolStripMenuItem.DropDownItems.Insert(fileToolStripMenuItem.DropDownItems.IndexOf(printToolStripMenuItem) + 1, preview);
             printToolStripMenuItem.Click += (_, _) => PrintActiveView(false);
@@ -52,7 +55,12 @@ namespace DrSounds.WFC
             copyToolStripMenuItem.Click += (_, _) => ExecuteEdit(view => view.CanCopy, view => view.Copy());
             pasteToolStripMenuItem1.Click += (_, _) => ExecuteEdit(view => view.CanPaste, view => view.Paste());
             fileToolStripMenuItem.DropDownOpening += (_, _) =>
+            {
+                close.Enabled = ActiveDocument is not null;
                 printToolStripMenuItem.Enabled = preview.Enabled = ActiveView?.CanPrint == true;
+            };
+            // The shortcut of a disabled item does not work.
+            fileToolStripMenuItem.DropDownClosed += (_, _) => close.Enabled = true;
             editToolStripMenuItem.DropDownOpening += (_, _) => UpdateEditCommands();
             InitializeToolBars();
         }
@@ -138,17 +146,7 @@ namespace DrSounds.WFC
             if (dialog.ShowDialog(this) != DialogResult.OK || dialog.SelectedTemplate is not { } template)
                 return;
 
-            try
-            {
-                WFCDocument document = template.CreateDocument();
-                if (!ReplaceSingleDocument(template))
-                    return;
-                AddDocument(template, document);
-            }
-            catch (Exception exception)
-            {
-                ShowError(exception);
-            }
+            NewDocument(template);
         }
 
         private void openToolStripMenuItem_Click(object sender, EventArgs e)
@@ -164,29 +162,109 @@ namespace DrSounds.WFC
             if (dialog.ShowDialog(this) != DialogResult.OK)
                 return;
 
-            WFCDocTemplate? template = dialog.FilterIndex <= App.DocTemplates.Count
+            OpenDocument(dialog.FileName, dialog.FilterIndex <= App.DocTemplates.Count
                 ? App.DocTemplates[dialog.FilterIndex - 1]
-                : App.DocTemplates.FirstOrDefault(candidate =>
-                    string.Equals(Path.GetExtension(dialog.FileName), candidate.FileExtension, StringComparison.OrdinalIgnoreCase))
-                    ?? (App.DocTemplates.Count == 1 ? App.DocTemplates[0] : null);
-            if (template is null)
-            {
-                MessageBox.Show(this, "No registered document type supports this file.", Text,
-                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
+                : null);
+        }
 
+        /// <summary>Gets the active document, like the MFC <c>CFrameWnd::GetActiveDocument</c> method.</summary>
+        /// <returns>The active document, or null if no document is open.</returns>
+        public WFCDocument? GetActiveDocument() => ActiveDocument;
+
+        /// <summary>Creates a document and shows it, without asking for a template. Errors are shown to the user.</summary>
+        /// <param name="template">The template that creates the document.</param>
+        /// <returns>The document, or null if it could not be created or the user kept the document it would replace.</returns>
+        public WFCDocument? NewDocument(WFCDocTemplate template)
+        {
+            ArgumentNullException.ThrowIfNull(template);
             try
             {
-                WFCDocument document = template.OpenDocument(dialog.FileName);
+                WFCDocument document = template.CreateDocument();
                 if (!ReplaceSingleDocument(template))
-                    return;
+                    return null;
                 AddDocument(template, document);
+                return document;
             }
             catch (Exception exception)
             {
                 ShowError(exception);
+                return null;
             }
+        }
+
+        /// <summary>
+        /// Opens a file and shows its document, like the MFC <c>CWinApp::OpenDocumentFile</c> method. A file that is
+        /// already open is activated instead. Errors are shown to the user.
+        /// </summary>
+        /// <param name="filePath">The path to open.</param>
+        /// <param name="template">
+        /// The template that loads the file, or null to choose a template of <see cref="App"/> by the file extension.
+        /// </param>
+        /// <returns>The document, or null if it could not be opened or the user kept the document it would replace.</returns>
+        public WFCDocument? OpenDocument(string filePath, WFCDocTemplate? template = null)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+            template ??= App.DocTemplates.FirstOrDefault(candidate =>
+                string.Equals(Path.GetExtension(filePath), candidate.FileExtension, StringComparison.OrdinalIgnoreCase))
+                ?? (App.DocTemplates.Count == 1 ? App.DocTemplates[0] : null);
+            if (template is null)
+            {
+                MessageBox.Show(this, "No registered document type supports this file.", Text,
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return null;
+            }
+
+            try
+            {
+                string fullPath = Path.GetFullPath(filePath);
+                if (documentTemplates.Keys.FirstOrDefault(candidate =>
+                    string.Equals(candidate.FilePath, fullPath, StringComparison.OrdinalIgnoreCase)) is { } openDocument)
+                {
+                    ActivateDocument(openDocument);
+                    return openDocument;
+                }
+
+                WFCDocument document = template.OpenDocument(filePath);
+                if (!ReplaceSingleDocument(template))
+                    return null;
+                AddDocument(template, document);
+                return document;
+            }
+            catch (Exception exception)
+            {
+                ShowError(exception);
+                return null;
+            }
+        }
+
+        /// <summary>Closes a document, asking the user to save unsaved changes.</summary>
+        /// <param name="document">A document that is open in this frame.</param>
+        /// <returns>Whether the document was closed; false if the user cancelled.</returns>
+        /// <exception cref="ArgumentException"><paramref name="document"/> is not open in this frame.</exception>
+        public bool CloseDocument(WFCDocument document)
+        {
+            ArgumentNullException.ThrowIfNull(document);
+            if (!documentTemplates.ContainsKey(document))
+                throw new ArgumentException("The document is not open in this frame.", nameof(document));
+            if (!ConfirmCloseDocument(document))
+                return false;
+            RemoveDocument(document);
+            return true;
+        }
+
+        private void CloseActiveDocument()
+        {
+            if (ActiveDocument is { } document)
+                CloseDocument(document);
+        }
+
+        /// <inheritdoc/>
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            base.OnFormClosing(e);
+            // MDI child windows ask for themselves when their parent closes.
+            if (!e.Cancel && !IsMdiContainer)
+                e.Cancel = documentTemplates.Keys.ToArray().Any(document => !ConfirmCloseDocument(document));
         }
 
         private void saveToolStripMenuItem_Click(object sender, EventArgs e)
@@ -255,27 +333,47 @@ namespace DrSounds.WFC
             }
 
             foreach (WFCDocument document in existingDocuments)
-            {
-                document.ModifiedChanged -= document_ModifiedChanged;
-                documentTemplates.Remove(document);
-                Control host = IsMdiContainer
-                    ? MdiChildren.First(child => ReferenceEquals(child.Tag, document))
-                    : documentTabs.TabPages.Cast<TabPage>().First(tab => ReferenceEquals(tab.Tag, document));
-                if (host.Controls.OfType<WFCView>().FirstOrDefault() is { } view)
-                    view.Document = null;
-                if (host is Form child)
-                {
-                    child.FormClosing -= MdiChild_FormClosing;
-                    child.Close();
-                }
-                else
-                {
-                    documentTabs.TabPages.Remove((TabPage)host);
-                    host.Dispose();
-                }
-            }
+                RemoveDocument(document);
 
             return true;
+        }
+
+        private Control GetDocumentHost(WFCDocument document) => IsMdiContainer
+            ? MdiChildren.First(child => ReferenceEquals(child.Tag, document))
+            : documentTabs.TabPages.Cast<TabPage>().First(tab => ReferenceEquals(tab.Tag, document));
+
+        private void ActivateDocument(WFCDocument document)
+        {
+            if (GetDocumentHost(document) is Form child)
+            {
+                if (child.WindowState == FormWindowState.Minimized)
+                    child.WindowState = FormWindowState.Normal;
+                child.Activate();
+            }
+            else
+            {
+                documentTabs.SelectedTab = (TabPage)GetDocumentHost(document);
+            }
+        }
+
+        private void RemoveDocument(WFCDocument document)
+        {
+            Control host = GetDocumentHost(document);
+            document.ModifiedChanged -= document_ModifiedChanged;
+            documentTemplates.Remove(document);
+            if (host.Controls.OfType<WFCView>().FirstOrDefault() is { } view)
+                view.Document = null;
+            if (host is Form child)
+            {
+                child.FormClosing -= MdiChild_FormClosing;
+                child.Close();
+            }
+            else
+            {
+                documentTabs.TabPages.Remove((TabPage)host);
+                host.Dispose();
+            }
+            UpdateWindowTitle();
         }
 
         private void AddDocument(WFCDocTemplate template, WFCDocument document)
@@ -307,6 +405,8 @@ namespace DrSounds.WFC
             if (!document.IsModified)
                 return true;
 
+            // Show the document that the question is about.
+            ActivateDocument(document);
             DialogResult result = MessageBox.Show(this, $"Save changes to {document.Title}?",
                 "Unsaved changes", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning);
             return result == DialogResult.No || (result == DialogResult.Yes &&

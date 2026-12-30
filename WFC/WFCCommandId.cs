@@ -7,6 +7,8 @@ namespace DrSounds.WFC
         public const int FileNew = 0xE100;
         /// <summary>Opens a document (<c>ID_FILE_OPEN</c>).</summary>
         public const int FileOpen = 0xE101;
+        /// <summary>Closes the active document (<c>ID_FILE_CLOSE</c>).</summary>
+        public const int FileClose = 0xE102;
         /// <summary>Saves the active document (<c>ID_FILE_SAVE</c>).</summary>
         public const int FileSave = 0xE103;
         /// <summary>Saves the active document under another name (<c>ID_FILE_SAVE_AS</c>).</summary>

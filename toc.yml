@@ -1,4 +1,6 @@
 - name: Getting started
   href: README.md
+- name: Porting from MFC
+  href: docs/mfc-porting-guide.md
 - name: API reference
   href: api/

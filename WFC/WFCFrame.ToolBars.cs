@@ -141,6 +141,7 @@ namespace DrSounds.WFC
             {
                 case WFCCommandId.FileNew: newToolStripMenuItem_Click(this, e); break;
                 case WFCCommandId.FileOpen: openToolStripMenuItem_Click(this, e); break;
+                case WFCCommandId.FileClose: CloseActiveDocument(); break;
                 case WFCCommandId.FileSave: saveToolStripMenuItem_Click(this, e); break;
                 case WFCCommandId.FileSaveAs: saveAsToolStripMenuItem_Click(this, e); break;
                 case WFCCommandId.FilePrint: PrintActiveView(false); break;
@@ -163,7 +164,7 @@ namespace DrSounds.WFC
         {
             switch (e.CommandId)
             {
-                case WFCCommandId.FileSave or WFCCommandId.FileSaveAs: e.Enable(ActiveDocument is not null); break;
+                case WFCCommandId.FileClose or WFCCommandId.FileSave or WFCCommandId.FileSaveAs: e.Enable(ActiveDocument is not null); break;
                 case WFCCommandId.FilePrint or WFCCommandId.FilePrintPreview: e.Enable(ActiveView?.CanPrint == true); break;
                 case WFCCommandId.EditUndo: e.Enable(ActiveView?.CanUndo == true); break;
                 case WFCCommandId.EditRedo: e.Enable(ActiveView?.CanRedo == true); break;
@@ -240,6 +241,7 @@ namespace DrSounds.WFC
             AddCustomizeCommands("File",
                 CreateFileCommand(WFCCommandId.FileNew, "New", 0),
                 CreateFileCommand(WFCCommandId.FileOpen, "Open", 1),
+                new WFCToolBarButton { CommandId = WFCCommandId.FileClose, Text = "Close" },
                 CreateFileCommand(WFCCommandId.FileSave, "Save", 2),
                 new WFCToolBarButton { CommandId = WFCCommandId.FileSaveAs, Text = "Save As" },
                 CreateFileCommand(WFCCommandId.FilePrint, "Print", 3),

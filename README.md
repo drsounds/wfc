@@ -13,6 +13,9 @@ Document/View pattern. The .NET community, focused mostly on WPF, MAUI, and
 other modern paradigms, has no modernized equivalent, yet there is still a lot
 of interest in this older, proven paradigm, which .NET lacks in many respects.
 
+To port an application, or to have a coding agent do it, follow the
+[agent guide for porting from MFC](https://github.com/drsounds/wfc/blob/HEAD/docs/mfc-porting-guide.md).
+
 **Disclaimer:** WFC is not affiliated with, sponsored by, or endorsed by Microsoft.
 Microsoft, Windows, and MFC are trademarks of Microsoft.
 
@@ -38,7 +41,7 @@ Copy, Paste, Print, and Print Preview.
 ## Tutorial: create a text document
 
 Create a Windows Forms project targeting `net10.0-windows` and install the
-`WFC` NuGet package, or add a project reference to
+`DrSounds.WFC` NuGet package, or add a project reference to
 `WFC/WFC.csproj`. The following snippets use implicit usings, as
 enabled in the example project. The complete working version is in
 [WFC.Example](https://github.com/drsounds/wfc/tree/HEAD/WFC.Example).
@@ -183,9 +186,14 @@ to `.wfc` and must contain only letters and digits after the optional dot.
 Documents open in tabs by default. To use MFC-style MDI child windows instead,
 set `UseMdi = true` in `InitInstance` before returning. The Window menu lists
 open children and provides cascade, tile, and arrange-icons commands. Closing
-an MDI child or the frame prompts to save modified documents; cancelling keeps
+a document or the frame prompts to save modified documents; cancelling keeps
 the affected windows open. File, edit, and print commands act on the active
-child. The same template types work in both modes.
+document. The same template types work in both modes.
+
+To work with documents from code, such as files on the command line, call
+`NewDocument`, `OpenDocument`, and `CloseDocument` of the frame once it is
+shown. `OpenDocument` chooses the template by the file extension, and activates
+a file that is already open.
 
 ### 4. Add toolbars
 
@@ -297,7 +305,7 @@ artifact on pushes and pull requests. To publish to nuget.org, configure a
 [trusted publishing policy](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing)
 for repository owner `drsounds`, repository `wfc`, workflow file `ci.yml`,
 and environment `production`. Grant it permission to push
-the `WFC` package. Set the GitHub Actions secret `NUGET_USER`
+the `DrSounds.WFC` package. Set the GitHub Actions secret `NUGET_USER`
 to the nuget.org profile username that created the policy (not an email address).
 Pushes to `main` publish the version specified in `WFC/WFC.csproj`. Increase
 that version for each release; nuget.org does not allow overwriting a package,
