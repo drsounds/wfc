@@ -37,6 +37,16 @@
             ModifiedChanged?.Invoke(this, EventArgs.Empty);
         }
 
+        /// <summary>
+        /// Gets the commands that this document handles, like the message map of an MFC class. Fill it in the constructor.
+        /// </summary>
+        protected WFCCommandMap CommandMap { get; } = new();
+
+        /// <summary>Offers a command to this document, after the active view, like the MFC <c>CDocument::OnCmdMsg</c> method.</summary>
+        /// <param name="message">The command, or a question about it.</param>
+        /// <returns>Whether the message was handled, which ends the route.</returns>
+        public virtual bool OnCmdMsg(WFCCommandMessage message) => CommandMap.Dispatch(message);
+
         /// <summary>Loads or stores document data using the archive's current mode.</summary>
         /// <param name="archive">The archive from which to read or to which to write.</param>
         /// <remarks>Read and write values in the same order and assign loaded values to the document.</remarks>

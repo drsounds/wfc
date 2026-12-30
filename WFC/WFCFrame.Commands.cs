@@ -1,0 +1,262 @@
+using System.ComponentModel;
+
+namespace DrSounds.WFC
+{
+    public partial class WFCFrame
+    {
+        /// <param name="CommandId">The command identifier of the item.</param>
+        /// <param name="DisableIfNoHandler">Whether to disable the item while nothing handles its command.</param>
+        private readonly record struct CommandBinding(int CommandId, bool DisableIfNoHandler);
+
+        private readonly Dictionary<ToolStripItem, CommandBinding> boundItems = new();
+        private readonly HashSet<ToolStripDropDown> trackedMenus = new();
+
+        /// <summary>
+        /// Gets the commands that this frame handles, like the message map of an MFC class. Fill it in the constructor.
+        /// </summary>
+        [Browsable(false)]
+        protected WFCCommandMap CommandMap { get; } = new();
+
+        /// <summary>
+        /// Offers a command to the active view, its document, this frame, and the application, in this order, like the
+        /// MFC <c>CFrameWnd::OnCmdMsg</c> method. The first handler ends the route.
+        /// </summary>
+        /// <param name="message">The command, or a question about it.</param>
+        /// <returns>Whether the message was handled.</returns>
+        public virtual bool OnCmdMsg(WFCCommandMessage message) =>
+            ActiveView?.OnCmdMsg(message) == true || CommandMap.Dispatch(message) || App?.OnCmdMsg(message) == true;
+
+        /// <summary>
+        /// Connects a menu item, or an item of a menu or status strip, to a command. Choosing the item executes the
+        /// command, and its update handler sets the state of the item.
+        /// </summary>
+        /// <param name="item">
+        /// The item to connect. Do not use this for the buttons of a <see cref="WFCToolBar"/>, which are connected by
+        /// their command.
+        /// </param>
+        /// <param name="command">The command.</param>
+        /// <remarks>
+        /// As in MFC, the items of a menu are updated when it opens, and other items when the application is idle. An
+        /// item is disabled while nothing on the command route handles its command, except for a status label. The command is updated again before
+        /// a shortcut key executes it, so shortcuts do not depend on the state that a menu had when it was last open.
+        /// </remarks>
+        public void BindCommand(ToolStripItem item, Enum command) =>
+            BindCommand(item, command, item is not ToolStripStatusLabel);
+
+        /// <summary>Appends a menu item that is connected to a command.</summary>
+        /// <param name="menu">The menu to append to.</param>
+        /// <param name="command">The command.</param>
+        /// <param name="text">The text of the item.</param>
+        /// <param name="shortcutKeys">The shortcut, like an entry of an <c>ACCELERATORS</c> resource.</param>
+        /// <returns>The new item.</returns>
+        /// <exception cref="InvalidEnumArgumentException"><paramref name="shortcutKeys"/> is not a valid shortcut.</exception>
+        public ToolStripMenuItem AddMenuCommand(ToolStripDropDownItem menu, Enum command, string text,
+            Keys shortcutKeys = Keys.None)
+        {
+            ArgumentNullException.ThrowIfNull(menu);
+            ToolStripMenuItem item = new(text) { ShortcutKeys = shortcutKeys };
+            BindCommand(item, command);
+            menu.DropDownItems.Add(item);
+            return item;
+        }
+
+        /// <summary>Executes a command as if the user had chosen it, like sending <c>WM_COMMAND</c> to an MFC frame.</summary>
+        /// <param name="command">The command.</param>
+        /// <returns>Whether something handled the command. A command that is disabled is not executed.</returns>
+        public bool ExecuteCommand(Enum command)
+        {
+            using ToolStripMenuItem item = new();
+            WFCToolBarCommandEventArgs e = new(WFCCommandId.From(command), item);
+            OnCommand(e);
+            return e.Handled;
+        }
+
+        /// <summary>
+        /// Handles a command from any menu or toolbar of the frame, after the <see cref="WFCToolBar.Command"/> event.
+        /// The base implementation sends it along the command route with <see cref="OnCmdMsg"/>, unless its update
+        /// handler disables it, and then executes the commands of <see cref="WFCCommand"/> that nothing handled.
+        /// </summary>
+        /// <param name="e">The event data.</param>
+        protected virtual void OnCommand(WFCToolBarCommandEventArgs e)
+        {
+            // The state of the item can be out of date.
+            WFCCmdUI state = new(e.CommandId, null, null);
+            OnCmdMsg(new WFCCommandMessage(WFCCommandMessageKind.UpdateCommandUI, e.CommandId, null, state));
+            if (state is { EnableChanged: true, Enabled: false })
+                return;
+
+            if (OnCmdMsg(new WFCCommandMessage(WFCCommandMessageKind.Command, e.CommandId, e.Item))
+                || ExecuteStandardCommand(e.CommandId))
+                e.Handled = true;
+        }
+
+        /// <summary>
+        /// Updates a menu item when its menu opens, or any other item when the application is idle, before the
+        /// <see cref="WFCToolBar.UpdateCommandUI"/> event. The base implementation sends the update along the command
+        /// route with <see cref="OnCmdMsg"/>, and then updates the commands of <see cref="WFCCommand"/> that nothing
+        /// handled.
+        /// </summary>
+        /// <param name="e">The event data.</param>
+        protected virtual void OnUpdateCommandUI(WFCToolBarUpdateEventArgs e)
+        {
+            OnCmdMsg(new WFCCommandMessage(WFCCommandMessageKind.UpdateCommandUI, e.CommandId, e.Item, e.CmdUI));
+            if (!e.CmdUI.EnableChanged && !HasRoutedHandler(e.CommandId) && IsStandardCommandEnabled(e.CommandId) is { } enabled)
+                e.Enable(enabled);
+        }
+
+        /// <inheritdoc/>
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            // Application.Idle is static, so it may only refer to the frame while its window exists.
+            Application.Idle += Application_Idle;
+        }
+
+        /// <inheritdoc/>
+        protected override void OnHandleDestroyed(EventArgs e)
+        {
+            Application.Idle -= Application_Idle;
+            base.OnHandleDestroyed(e);
+        }
+
+        private bool HasRoutedHandler(int commandId) =>
+            OnCmdMsg(new WFCCommandMessage(WFCCommandMessageKind.QueryHandler, commandId));
+
+        private bool ExecuteStandardCommand(int commandId)
+        {
+            switch (commandId)
+            {
+                case WFCCommandId.FileNew: FileNew(); break;
+                case WFCCommandId.FileOpen: FileOpen(); break;
+                case WFCCommandId.FileClose: CloseActiveDocument(); break;
+                case WFCCommandId.FileSave: FileSave(); break;
+                case WFCCommandId.FileSaveAs: FileSaveAs(); break;
+                case WFCCommandId.FilePrint: PrintActiveView(false); break;
+                case WFCCommandId.FilePrintPreview: PrintActiveView(true); break;
+                case WFCCommandId.EditUndo: ExecuteEdit(view => view.CanUndo, view => view.Undo()); break;
+                case WFCCommandId.EditRedo: ExecuteEdit(view => view.CanRedo, view => view.Redo()); break;
+                case WFCCommandId.EditCut: ExecuteEdit(view => view.CanCut, view => view.Cut()); break;
+                case WFCCommandId.EditCopy: ExecuteEdit(view => view.CanCopy, view => view.Copy()); break;
+                case WFCCommandId.EditPaste: ExecuteEdit(view => view.CanPaste, view => view.Paste()); break;
+                case WFCCommandId.AppExit: Close(); break;
+                default: return false;
+            }
+            return true;
+        }
+
+        /// <summary>Gets whether a standard command is enabled, or null if the frame does not implement the command.</summary>
+        private bool? IsStandardCommandEnabled(int commandId) => commandId switch
+        {
+            WFCCommandId.FileNew or WFCCommandId.FileOpen or WFCCommandId.AppExit => true,
+            WFCCommandId.FileClose or WFCCommandId.FileSave or WFCCommandId.FileSaveAs => ActiveDocument is not null,
+            WFCCommandId.FilePrint or WFCCommandId.FilePrintPreview => ActiveView?.CanPrint == true,
+            WFCCommandId.EditUndo => ActiveView?.CanUndo == true,
+            WFCCommandId.EditRedo => ActiveView?.CanRedo == true,
+            WFCCommandId.EditCut => ActiveView?.CanCut == true,
+            WFCCommandId.EditCopy => ActiveView?.CanCopy == true,
+            WFCCommandId.EditPaste => ActiveView?.CanPaste == true,
+            _ => null
+        };
+
+        /// <summary>
+        /// Enables or disables an item whose handlers did not do it, depending on whether its command has a handler.
+        /// This happens last, so that the state does not flicker.
+        /// </summary>
+        private void FinishUpdate(WFCToolBarUpdateEventArgs e, bool disableIfNoHandler)
+        {
+            if (e.CmdUI.EnableChanged)
+                return;
+            if (HasRoutedHandler(e.CommandId))
+                e.Enable();
+            else if (disableIfNoHandler)
+                e.Enable(false);
+        }
+
+        private void BindCommand(ToolStripItem item, Enum command, bool disableIfNoHandler)
+        {
+            ArgumentNullException.ThrowIfNull(item);
+            int commandId = WFCCommandId.From(command);
+            ArgumentOutOfRangeException.ThrowIfZero(commandId, nameof(command));
+            bool isNew = !boundItems.ContainsKey(item);
+            boundItems[item] = new CommandBinding(commandId, disableIfNoHandler);
+            if (!isNew)
+                return;
+
+            item.Click += (_, _) => OnCommand(new WFCToolBarCommandEventArgs(boundItems[item].CommandId, item));
+            item.OwnerChanged += (_, _) => TrackMenu(item.Owner);
+            item.Disposed += (_, _) => boundItems.Remove(item);
+            TrackMenu(item.Owner);
+        }
+
+        private void TrackMenu(ToolStrip? owner)
+        {
+            if (owner is not ToolStripDropDown menu || !trackedMenus.Add(menu))
+                return;
+            menu.Opening += (_, _) => UpdateBoundItems(item => ReferenceEquals(item.Owner, menu));
+            menu.Disposed += (_, _) => trackedMenus.Remove(menu);
+        }
+
+        private void UpdateBoundItems(Func<ToolStripItem, bool> predicate)
+        {
+            foreach (ToolStripItem item in boundItems.Keys.Where(predicate).ToArray())
+                UpdateBoundItem(item);
+        }
+
+        private void UpdateBoundItem(ToolStripItem item)
+        {
+            if (!boundItems.TryGetValue(item, out CommandBinding binding))
+                return;
+            WFCToolBarUpdateEventArgs e = new(null, binding.CommandId, item);
+            OnUpdateCommandUI(e);
+            FinishUpdate(e, binding.DisableIfNoHandler);
+        }
+
+        private void Application_Idle(object? sender, EventArgs e)
+        {
+            if (Visible)
+                UpdateBoundItems(item => item.Owner is not (null or ToolStripDropDown));
+        }
+
+        /// <summary>Executes the command of a shortcut. As in MFC, the shortcut of a disabled command does nothing.</summary>
+        private bool ExecuteShortcut(Keys keys)
+        {
+            // An item of the application takes precedence over an earlier one of the frame.
+            ToolStripMenuItem[] items = boundItems.Keys.OfType<ToolStripMenuItem>()
+                .Where(item => item.Owner is not null && item.ShortcutKeys != Keys.None && item.ShortcutKeys == keys)
+                .Reverse()
+                .ToArray();
+            if (items.Length == 0 && keys == (Keys.Control | Keys.Y))
+                items = [readyToolStripMenuItem];
+
+            foreach (ToolStripMenuItem item in items)
+            {
+                UpdateBoundItem(item);
+                if (item.Enabled && boundItems.TryGetValue(item, out CommandBinding binding))
+                {
+                    OnCommand(new WFCToolBarCommandEventArgs(binding.CommandId, item));
+                    break;
+                }
+            }
+            return items.Length > 0;
+        }
+
+        private void BindStandardCommands(ToolStripMenuItem close, ToolStripMenuItem preview)
+        {
+            BindCommand(newToolStripMenuItem, WFCCommand.FileNew);
+            BindCommand(openToolStripMenuItem, WFCCommand.FileOpen);
+            BindCommand(close, WFCCommand.FileClose);
+            BindCommand(saveToolStripMenuItem, WFCCommand.FileSave);
+            BindCommand(saveAsToolStripMenuItem, WFCCommand.FileSaveAs);
+            BindCommand(printToolStripMenuItem, WFCCommand.FilePrint);
+            BindCommand(preview, WFCCommand.FilePrintPreview);
+            BindCommand(exitToolStripMenuItem, WFCCommand.AppExit);
+            BindCommand(undoToolStripMenuItem, WFCCommand.EditUndo);
+            BindCommand(readyToolStripMenuItem, WFCCommand.EditRedo);
+            BindCommand(cutToolStripMenuItem, WFCCommand.EditCut);
+            BindCommand(copyToolStripMenuItem, WFCCommand.EditCopy);
+            BindCommand(pasteToolStripMenuItem1, WFCCommand.EditPaste);
+            // The application may have added a Click handler to this item instead of handling the command.
+            BindCommand(aboutToolStripMenuItem, WFCCommand.AppAbout, false);
+        }
+    }
+}

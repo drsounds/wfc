@@ -101,7 +101,7 @@ namespace DrSounds.WFC
         /// <param name="category">The category that lists the commands.</param>
         /// <param name="buttons">
         /// The buttons to offer. Their images must be set with <see cref="WFCToolBarButton.Image"/>. Override
-        /// <see cref="OnCommand"/> to implement the commands.
+        /// <see cref="OnCommand"/> or use a <see cref="WFCCommandMap"/> to implement the commands.
         /// </param>
         public void AddCustomizeCommands(string category, params WFCToolBarButton[] buttons)
         {
@@ -128,50 +128,6 @@ namespace DrSounds.WFC
         {
             ArgumentException.ThrowIfNullOrEmpty(path);
             return dockManager.Load(path);
-        }
-
-        /// <summary>
-        /// Handles a command from any toolbar of the frame, after the <see cref="WFCToolBar.Command"/> event. The base
-        /// implementation executes the commands of <see cref="WFCCommandId"/>.
-        /// </summary>
-        /// <param name="e">The event data.</param>
-        protected virtual void OnCommand(WFCToolBarCommandEventArgs e)
-        {
-            switch (e.CommandId)
-            {
-                case WFCCommandId.FileNew: newToolStripMenuItem_Click(this, e); break;
-                case WFCCommandId.FileOpen: openToolStripMenuItem_Click(this, e); break;
-                case WFCCommandId.FileClose: CloseActiveDocument(); break;
-                case WFCCommandId.FileSave: saveToolStripMenuItem_Click(this, e); break;
-                case WFCCommandId.FileSaveAs: saveAsToolStripMenuItem_Click(this, e); break;
-                case WFCCommandId.FilePrint: PrintActiveView(false); break;
-                case WFCCommandId.FilePrintPreview: PrintActiveView(true); break;
-                case WFCCommandId.EditUndo: ExecuteEdit(view => view.CanUndo, view => view.Undo()); break;
-                case WFCCommandId.EditRedo: ExecuteEdit(view => view.CanRedo, view => view.Redo()); break;
-                case WFCCommandId.EditCut: ExecuteEdit(view => view.CanCut, view => view.Cut()); break;
-                case WFCCommandId.EditCopy: ExecuteEdit(view => view.CanCopy, view => view.Copy()); break;
-                case WFCCommandId.EditPaste: ExecuteEdit(view => view.CanPaste, view => view.Paste()); break;
-            }
-        }
-
-        /// <summary>
-        /// Updates a button of any toolbar when the application is idle, before the
-        /// <see cref="WFCToolBar.UpdateCommandUI"/> event. The base implementation updates the commands of
-        /// <see cref="WFCCommandId"/>.
-        /// </summary>
-        /// <param name="e">The event data.</param>
-        protected virtual void OnUpdateCommandUI(WFCToolBarUpdateEventArgs e)
-        {
-            switch (e.CommandId)
-            {
-                case WFCCommandId.FileClose or WFCCommandId.FileSave or WFCCommandId.FileSaveAs: e.Enable(ActiveDocument is not null); break;
-                case WFCCommandId.FilePrint or WFCCommandId.FilePrintPreview: e.Enable(ActiveView?.CanPrint == true); break;
-                case WFCCommandId.EditUndo: e.Enable(ActiveView?.CanUndo == true); break;
-                case WFCCommandId.EditRedo: e.Enable(ActiveView?.CanRedo == true); break;
-                case WFCCommandId.EditCut: e.Enable(ActiveView?.CanCut == true); break;
-                case WFCCommandId.EditCopy: e.Enable(ActiveView?.CanCopy == true); break;
-                case WFCCommandId.EditPaste: e.Enable(ActiveView?.CanPaste == true); break;
-            }
         }
 
         /// <inheritdoc/>
@@ -208,7 +164,7 @@ namespace DrSounds.WFC
 
         private void InitializeToolBars()
         {
-            dockManager = new WFCDockManager(this, OnCommand, OnUpdateCommandUI);
+            dockManager = new WFCDockManager(this, OnCommand, OnUpdateCommandUI, FinishUpdate);
             Disposed += (_, _) => dockManager.Dispose();
 
             // Controls with a higher index are laid out first: the menu, the top and bottom, the sides, the content.
@@ -231,33 +187,33 @@ namespace DrSounds.WFC
 
             StandardToolBar.ToolBarCtrl.SetImageList(imageList1);
             StandardToolBar.ToolBarCtrl.AddButtons(
-                CreateStandardButton(WFCCommandId.FileNew, "New", 0),
-                CreateStandardButton(WFCCommandId.FileOpen, "Open", 1),
-                CreateStandardButton(WFCCommandId.FileSave, "Save", 2),
+                CreateStandardButton(WFCCommand.FileNew, "New", 0),
+                CreateStandardButton(WFCCommand.FileOpen, "Open", 1),
+                CreateStandardButton(WFCCommand.FileSave, "Save", 2),
                 WFCToolBarButton.Separator(),
-                CreateStandardButton(WFCCommandId.FilePrint, "Print", 3));
+                CreateStandardButton(WFCCommand.FilePrint, "Print", 3));
             DockControlBar(StandardToolBar);
 
             AddCustomizeCommands("File",
-                CreateFileCommand(WFCCommandId.FileNew, "New", 0),
-                CreateFileCommand(WFCCommandId.FileOpen, "Open", 1),
-                new WFCToolBarButton { CommandId = WFCCommandId.FileClose, Text = "Close" },
-                CreateFileCommand(WFCCommandId.FileSave, "Save", 2),
-                new WFCToolBarButton { CommandId = WFCCommandId.FileSaveAs, Text = "Save As" },
-                CreateFileCommand(WFCCommandId.FilePrint, "Print", 3),
-                new WFCToolBarButton { CommandId = WFCCommandId.FilePrintPreview, Text = "Print Preview" });
+                CreateFileCommand(WFCCommand.FileNew, "New", 0),
+                CreateFileCommand(WFCCommand.FileOpen, "Open", 1),
+                new WFCToolBarButton { Command = WFCCommand.FileClose, Text = "Close" },
+                CreateFileCommand(WFCCommand.FileSave, "Save", 2),
+                new WFCToolBarButton { Command = WFCCommand.FileSaveAs, Text = "Save As" },
+                CreateFileCommand(WFCCommand.FilePrint, "Print", 3),
+                new WFCToolBarButton { Command = WFCCommand.FilePrintPreview, Text = "Print Preview" });
             AddCustomizeCommands("Edit",
-                new WFCToolBarButton { CommandId = WFCCommandId.EditUndo, Text = "Undo" },
-                new WFCToolBarButton { CommandId = WFCCommandId.EditRedo, Text = "Redo" },
-                new WFCToolBarButton { CommandId = WFCCommandId.EditCut, Text = "Cut" },
-                new WFCToolBarButton { CommandId = WFCCommandId.EditCopy, Text = "Copy" },
-                new WFCToolBarButton { CommandId = WFCCommandId.EditPaste, Text = "Paste" });
+                new WFCToolBarButton { Command = WFCCommand.EditUndo, Text = "Undo" },
+                new WFCToolBarButton { Command = WFCCommand.EditRedo, Text = "Redo" },
+                new WFCToolBarButton { Command = WFCCommand.EditCut, Text = "Cut" },
+                new WFCToolBarButton { Command = WFCCommand.EditCopy, Text = "Copy" },
+                new WFCToolBarButton { Command = WFCCommand.EditPaste, Text = "Paste" });
 
-            WFCToolBarButton CreateStandardButton(int commandId, string toolTip, int imageIndex) =>
-                new() { CommandId = commandId, ToolTipText = toolTip, ImageIndex = imageIndex };
+            WFCToolBarButton CreateStandardButton(WFCCommand command, string toolTip, int imageIndex) =>
+                new() { Command = command, ToolTipText = toolTip, ImageIndex = imageIndex };
 
-            WFCToolBarButton CreateFileCommand(int commandId, string toolTip, int imageIndex) =>
-                new() { CommandId = commandId, ToolTipText = toolTip, Image = imageList1.Images[imageIndex] };
+            WFCToolBarButton CreateFileCommand(WFCCommand command, string toolTip, int imageIndex) =>
+                new() { Command = command, ToolTipText = toolTip, Image = imageList1.Images[imageIndex] };
         }
     }
 }

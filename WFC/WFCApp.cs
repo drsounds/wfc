@@ -52,6 +52,17 @@
             return true;
         }
 
+        /// <summary>
+        /// Gets the commands that this application handles, like the message map of an MFC class. Fill it in the constructor or in
+        /// <see cref="InitInstance"/>.
+        /// </summary>
+        protected WFCCommandMap CommandMap { get; } = new();
+
+        /// <summary>Offers a command to the application, after the view, the document, and the frame.</summary>
+        /// <param name="message">The command, or a question about it.</param>
+        /// <returns>Whether the message was handled, which ends the route.</returns>
+        public virtual bool OnCmdMsg(WFCCommandMessage message) => CommandMap.Dispatch(message);
+
         /// <summary>Creates the main frame. Override this to use a frame with its own toolbars.</summary>
         /// <returns>A new frame whose <see cref="WFCFrame.App"/> is this application.</returns>
         protected virtual WFCFrame CreateFrame() => new(UseMdi) { App = this };

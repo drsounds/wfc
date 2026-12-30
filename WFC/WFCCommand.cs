@@ -1,0 +1,46 @@
+namespace DrSounds.WFC
+{
+    /// <summary>
+    /// The standard commands that <see cref="WFCFrame"/> implements, as an enum with the values of MFC's <c>afxres.h</c>.
+    /// </summary>
+    /// <remarks>
+    /// Declare the commands of an application in an enum of its own. All enums share one range of numbers, like the
+    /// <c>ID_*</c> constants of MFC, so use values from 1 up to 0xDFFF that are unique in the application.
+    /// </remarks>
+    public enum WFCCommand
+    {
+        /// <summary>No command. Separators have this value.</summary>
+        None = 0,
+        /// <summary>Creates a document (<c>ID_FILE_NEW</c>).</summary>
+        FileNew = WFCCommandId.FileNew,
+        /// <summary>Opens a document (<c>ID_FILE_OPEN</c>).</summary>
+        FileOpen = WFCCommandId.FileOpen,
+        /// <summary>Closes the active document (<c>ID_FILE_CLOSE</c>).</summary>
+        FileClose = WFCCommandId.FileClose,
+        /// <summary>Saves the active document (<c>ID_FILE_SAVE</c>).</summary>
+        FileSave = WFCCommandId.FileSave,
+        /// <summary>Saves the active document under another name (<c>ID_FILE_SAVE_AS</c>).</summary>
+        FileSaveAs = WFCCommandId.FileSaveAs,
+        /// <summary>Prints the active view (<c>ID_FILE_PRINT</c>).</summary>
+        FilePrint = WFCCommandId.FilePrint,
+        /// <summary>Previews printing the active view (<c>ID_FILE_PRINT_PREVIEW</c>).</summary>
+        FilePrintPreview = WFCCommandId.FilePrintPreview,
+        /// <summary>Copies the selection (<c>ID_EDIT_COPY</c>).</summary>
+        EditCopy = WFCCommandId.EditCopy,
+        /// <summary>Cuts the selection (<c>ID_EDIT_CUT</c>).</summary>
+        EditCut = WFCCommandId.EditCut,
+        /// <summary>Pastes the clipboard (<c>ID_EDIT_PASTE</c>).</summary>
+        EditPaste = WFCCommandId.EditPaste,
+        /// <summary>Undoes the last change (<c>ID_EDIT_UNDO</c>).</summary>
+        EditUndo = WFCCommandId.EditUndo,
+        /// <summary>Redoes the last undone change (<c>ID_EDIT_REDO</c>).</summary>
+        EditRedo = WFCCommandId.EditRedo,
+        /// <summary>
+        /// Shows information about the application (<c>ID_APP_ABOUT</c>). The frame has a menu item for it, but the
+        /// application must handle it.
+        /// </summary>
+        AppAbout = WFCCommandId.AppAbout,
+        /// <summary>Closes the frame (<c>ID_APP_EXIT</c>).</summary>
+        AppExit = WFCCommandId.AppExit
+    }
+}

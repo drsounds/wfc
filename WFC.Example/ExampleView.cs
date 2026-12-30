@@ -21,6 +21,15 @@ namespace DrSounds.WFC.Example
         {
             Controls.Add(textBox);
             textBox.TextChanged += textBox_TextChanged;
+
+            // Like an MFC message map with ON_COMMAND and ON_UPDATE_COMMAND_UI.
+            CommandMap
+                .OnCommand(ExampleCommand.WordWrap, () => WordWrap = !WordWrap)
+                .OnUpdateCommandUI(ExampleCommand.WordWrap, cmdUI => cmdUI.SetCheck(WordWrap))
+                .OnCommandRange(ExampleCommand.ZoomNormal, ExampleCommand.ZoomLarge,
+                    command => textBox.ZoomFactor = ZoomFactorOf(command))
+                .OnUpdateCommandUIRange(ExampleCommand.ZoomNormal, ExampleCommand.ZoomLarge,
+                    (command, cmdUI) => cmdUI.SetRadio(textBox.ZoomFactor == ZoomFactorOf(command)));
         }
 
         protected override void OnLoad(EventArgs e)
@@ -41,6 +50,8 @@ namespace DrSounds.WFC.Example
             get => textBox.WordWrap;
             set => textBox.WordWrap = value;
         }
+
+        private static float ZoomFactorOf(ExampleCommand command) => command == ExampleCommand.ZoomLarge ? 2 : 1;
 
         public override bool CanUndo => textBox.CanUndo;
         public override bool CanRedo => textBox.CanRedo;

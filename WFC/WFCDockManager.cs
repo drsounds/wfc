@@ -68,6 +68,7 @@ namespace DrSounds.WFC
         private readonly Form frame;
         private readonly Action<WFCToolBarCommandEventArgs> command;
         private readonly Action<WFCToolBarUpdateEventArgs> updateCommand;
+        private readonly Action<WFCToolBarUpdateEventArgs, bool> finishUpdate;
         private readonly Dictionary<DockStyle, WFCReBar> reBars = new();
         private readonly List<WFCBarEntry> entries = new();
         private readonly List<WFCCommandDefinition> frameCommands = new();
@@ -77,11 +78,12 @@ namespace DrSounds.WFC
         private WFCCustomizeDialog? dialog;
 
         public WFCDockManager(Form frame, Action<WFCToolBarCommandEventArgs> command,
-            Action<WFCToolBarUpdateEventArgs> updateCommand)
+            Action<WFCToolBarUpdateEventArgs> updateCommand, Action<WFCToolBarUpdateEventArgs, bool> finishUpdate)
         {
             this.frame = frame;
             this.command = command;
             this.updateCommand = updateCommand;
+            this.finishUpdate = finishUpdate;
             foreach (DockStyle side in Sides)
                 reBars.Add(side, new WFCReBar { Dock = side, BandDragStarting = StartBandDrag });
             Application.AddMessageFilter(this);
@@ -376,8 +378,10 @@ namespace DrSounds.WFC
         /// <summary>Updates a button from the frame, and then from the toolbar that defines it.</summary>
         public void RouteUpdate(WFCToolBar toolBar, WFCToolBarUpdateEventArgs e)
         {
+            WFCToolBar source = FindSource(Find(toolBar), e.CommandId)?.ToolBar ?? toolBar;
             updateCommand(e);
-            (FindSource(Find(toolBar), e.CommandId)?.ToolBar ?? toolBar).RaiseUpdateCommandUI(e);
+            source.RaiseUpdateCommandUI(e);
+            finishUpdate(e, toolBar.ToolBarCtrl.GetData(e.Item).Command is not null && !source.HasCommandHandlers);
         }
 
         private static string KeyOf(int commandId) =>

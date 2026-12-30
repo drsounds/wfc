@@ -39,6 +39,7 @@ Microsoft, Windows, and MFC are trademarks of Microsoft.
 - ✅ 📄 Document/View framework: documents, views, and document templates (`CDocument`, `CView`, `CDocTemplate`)
 - ✅ 🪟 MDI child windows, or documents in tabs (`CMDIFrameWnd`, `CMDIChildWnd`)
 - ✅ 🧰 Customizable rebars and toolbars that dock, float, and remember their layout (`CReBar`, `CToolBar`)
+- ✅ 🎛️ Command routing with enums, for menus, toolbars, and shortcuts (`ON_COMMAND`, `ON_UPDATE_COMMAND_UI`)
 - ✅ 💾 Binary serialization for loading and saving documents (`CArchive`)
 - ✅ 🖨️ Print and Print Preview
 - ✅ 🤖 [Porting guide](https://github.com/drsounds/wfc/blob/HEAD/docs/mfc-porting-guide.md) for developers and coding agents
@@ -46,7 +47,6 @@ Microsoft, Windows, and MFC are trademarks of Microsoft.
 **Next**
 
 - 🔜 👀 Several views of one document, with **Window > New Window**
-- 🔜 🎛️ Menu items updated through `OnUpdateCommandUI`, like toolbar buttons
 - 🔜 📊 Status bar with command descriptions and indicators (`CStatusBar`)
 - 🔜 🕘 Recent files in the **File** menu (`CRecentFileList`)
 
@@ -234,7 +234,45 @@ To work with documents from code, such as files on the command line, call
 shown. `OpenDocument` chooses the template by the file extension, and activates
 a file that is already open.
 
-### 4. Add toolbars
+### 4. Add commands
+
+A command is an enum value. Declare the commands of the application, and handle
+each one in the view, document, frame, or application class that it belongs to.
+`CommandMap` corresponds to the message map of MFC:
+
+```csharp
+public enum TextCommand
+{
+    WordWrap = 1
+}
+
+// In the constructor of TextView: ON_COMMAND and ON_UPDATE_COMMAND_UI.
+CommandMap.OnCommand(TextCommand.WordWrap, () => textBox.WordWrap = !textBox.WordWrap);
+CommandMap.OnUpdateCommandUI(TextCommand.WordWrap, cmdUI => cmdUI.SetCheck(textBox.WordWrap));
+
+// In the constructor of a class derived from WFCFrame.
+AddMenuCommand(viewMenu, TextCommand.WordWrap, "Word Wrap", Keys.Control | Keys.W);
+toolBar.ToolBarCtrl.AddButtons(new WFCToolBarButton { Command = TextCommand.WordWrap, Text = "Word Wrap" });
+```
+
+There are no `Click` handlers to connect, and no `Enabled` or `Checked` state to
+keep in sync:
+
+- A command goes to the active view, its document, the frame, and then the
+  application. The first handler ends the route.
+- Update handlers set the state of every menu item and button of a command.
+  Menus are updated when they open, and other items when the application is idle.
+- An item is disabled while nothing on the route handles its command. Its
+  shortcut then does nothing.
+- `WFCCommand` contains the standard commands, such as `EditCopy`. The frame
+  implements them, unless something on the route handles them.
+
+Use `BindCommand` for menu items and status bar labels that you create yourself,
+`OnCommandRange` for a range of commands, and `ExecuteCommand` to execute a
+command from code. Override `OnCmdMsg` to change the route. The values of all
+enums must be unique in the application, and lower than 0xE000.
+
+### 5. Add toolbars
 
 Every frame has a **Standard** toolbar with the file commands, and a rebar at
 each side where toolbars dock. The classes correspond to those of MFC:
@@ -246,9 +284,9 @@ each side where toolbars dock. The classes correspond to those of MFC:
 | `CReBar`, `CReBarCtrl` | `WFCReBar`: rows of bands with toolbars or other controls |
 | `REBARBANDINFO` | `WFCReBarBand` |
 | `TBBUTTON`, `TBSTYLE_*`, `TBSTATE_*` | `WFCToolBarButton`, `WFCToolBarButtonStyle`, `WFCToolBarButtonState` |
-| `ID_FILE_NEW`, `ID_EDIT_UNDO`, ... | `WFCCommandId`, implemented by `WFCFrame` |
-| `ON_COMMAND` | `WFCToolBar.Command` event, `WFCFrame.OnCommand` |
-| `ON_UPDATE_COMMAND_UI`, `CCmdUI` | `WFCToolBar.UpdateCommandUI` event, `WFCFrame.OnUpdateCommandUI` |
+| `ID_FILE_NEW`, `ID_EDIT_UNDO`, ... | `WFCCommand`, or `WFCCommandId` for integers, implemented by `WFCFrame` |
+| `ON_COMMAND` | `CommandMap.OnCommand`, or the `WFCToolBar.Command` event for a single toolbar |
+| `ON_UPDATE_COMMAND_UI`, `CCmdUI` | `CommandMap.OnUpdateCommandUI`, `WFCCmdUI`, or the `WFCToolBar.UpdateCommandUI` event |
 | `CFrameWnd::DockControlBar`, `FloatControlBar`, `ShowControlBar` | the same methods of `WFCFrame` |
 | `CControlBar::EnableDocking` | `WFCReBarBand.AllowedSides`, `AllowFloating` |
 | `CFrameWnd::SaveBarState`, `LoadBarState` | the same methods of `WFCFrame`, called automatically |
@@ -261,24 +299,19 @@ using DrSounds.WFC;
 
 public class TextFrame : WFCFrame
 {
-    private const int IdAbout = 1;
-
     public TextFrame(bool useMdi) : base(useMdi)
     {
-        // The frame implements the commands of WFCCommandId.
+        // The frame implements the commands of WFCCommand.
         WFCToolBar editBar = new() { Name = "Edit", Title = "Edit" };
         editBar.ToolBarCtrl.AddButtons(
-            new WFCToolBarButton { CommandId = WFCCommandId.EditUndo, Text = "Undo" },
-            new WFCToolBarButton { CommandId = WFCCommandId.EditRedo, Text = "Redo" });
+            new WFCToolBarButton { Command = WFCCommand.EditUndo, Text = "Undo" },
+            new WFCToolBarButton { Command = WFCCommand.EditRedo, Text = "Redo" });
         DockControlBarAfter(editBar, StandardToolBar);
 
+        // Also makes Help > About work, which has the same command.
+        CommandMap.OnCommand(WFCCommand.AppAbout, () => MessageBox.Show(this, "A text editor"));
         WFCToolBar helpBar = new() { Name = "Help", Title = "Help" };
-        helpBar.ToolBarCtrl.AddButtons(new WFCToolBarButton { CommandId = IdAbout, Text = "About" });
-        helpBar.Command += (_, e) =>
-        {
-            if (e.CommandId == IdAbout)
-                MessageBox.Show(this, "A text editor");
-        };
+        helpBar.ToolBarCtrl.AddButtons(new WFCToolBarButton { Command = WFCCommand.AppAbout, Text = "About" });
         DockControlBar(helpBar, DockStyle.Bottom);
     }
 }

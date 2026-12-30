@@ -76,7 +76,9 @@ namespace is `DrSounds.WFC`.
 </Project>
 ```
 
-Check for a newer version, or use a project reference to `WFC/WFC.csproj`. To
+Check for a newer version, or use a project reference to `WFC/WFC.csproj`.
+Command routing with `CommandMap`, which this guide uses, is not in version
+0.2.8; until a newer version is published, use a project reference. To
 compile on Linux or macOS, pass `-p:EnableWindowsTargeting=true`; the
 application itself only runs on Windows.
 
@@ -128,24 +130,41 @@ Each step builds, and can be checked before the next one:
 | `CFormView` | A `WFCView` with controls |
 | `CEditView`, `CRichEditView`, `CListView`, `CTreeView` | A `WFCView` with a docked `TextBox`, `RichTextBox`, `ListView`, or `TreeView` |
 | `CHtmlView` | A `WFCView` with a WebView2 control |
-| `CSplitterWnd` | A `WFCView` with a `SplitContainer`. Set `Document` of the inner views in `OnLoad` and forward commands to the focused one |
+| `CSplitterWnd` | A `WFCView` with a `SplitContainer`. Set `Document` of the inner views in `OnLoad` and override `OnCmdMsg` to offer commands to the focused one |
 
 ### Commands
 
 | MFC | WFC or Windows Forms |
 | --- | --- |
-| `ID_FILE_NEW`, `ID_EDIT_UNDO`, ... | `WFCCommandId`, with the same values |
-| `ID_...` in `resource.h` | `const int` with the same value. Zero is reserved for separators |
-| `ON_COMMAND` | `WFCFrame.OnCommand`, or `WFCToolBar.Command` for a single toolbar |
-| `ON_UPDATE_COMMAND_UI`, `CCmdUI` | `WFCFrame.OnUpdateCommandUI` for toolbars, `DropDownOpening` for menus |
-| `ON_COMMAND_RANGE` | A `case` with a pattern such as `>= IdFirst and <= IdLast` |
-| Command routing (view, document, frame, application) | Not in WFC; see `ICommandTarget` in the example |
-| `ID_EDIT_*` handlers in the view | `Undo`, `Redo`, `Cut`, `Copy`, `Paste`, and their `Can...` properties |
-| `MENU` resource | Items added to `MainMenuStrip` of the frame |
-| `ACCELERATORS` resource | `ToolStripMenuItem.ShortcutKeys`, or `ProcessCmdKey` for keys it rejects |
+| `ID_FILE_NEW`, `ID_EDIT_UNDO`, ... | The enum `WFCCommand`, with the same values |
+| `ID_...` in `resource.h` | One enum for the application, with the same values. Zero is reserved for separators |
+| `BEGIN_MESSAGE_MAP` | `CommandMap`, filled in the constructor of the same view, document, frame, or application |
+| `ON_COMMAND(id, OnX)` | `CommandMap.OnCommand(id, OnX)` |
+| `ON_UPDATE_COMMAND_UI(id, OnUpdateX)` | `CommandMap.OnUpdateCommandUI(id, OnUpdateX)` |
+| `ON_COMMAND_RANGE`, `ON_UPDATE_COMMAND_UI_RANGE` | `CommandMap.OnCommandRange`, `OnUpdateCommandUIRange`; the handler receives the enum value |
+| `ON_COMMAND_EX` | Override `OnCmdMsg` and return `false` to continue the route |
+| `CCmdUI*` | `WFCCmdUI`, with `Enable`, `SetCheck`, `SetRadio`, `SetText`, and `ContinueRouting` |
+| Command routing (view, document, frame, application) | The same, for menus, toolbars, and shortcuts. The document template is not on the route |
+| `OnCmdMsg` | Override `OnCmdMsg` of the same class, for example to add a splitter pane to the route |
+| `SendMessage(WM_COMMAND, id)` | `WFCFrame.ExecuteCommand(id)`; for `PostMessage`, call it through `BeginInvoke` |
+| `m_bAutoMenuEnable = FALSE` | Not in WFC; a menu item added without `BindCommand` is not updated |
+| `ID_EDIT_*` handlers in the view | `Undo`, `Redo`, `Cut`, `Copy`, `Paste`, and their `Can...` properties, or `CommandMap` |
+| `MENU` resource | `WFCFrame.AddMenuCommand`, or `BindCommand` for an existing item, in menus of `MainMenuStrip` |
+| `ACCELERATORS` resource | The shortcut of `AddMenuCommand`, or `ProcessCmdKey` and `ExecuteCommand` for keys it rejects |
 | `TOOLBAR` resource | `WFCToolBar.LoadToolBar` with the bitmap strip |
+| `ID_INDICATOR_...`, `CStatusBar` panes | A `ToolStripStatusLabel` with `BindCommand` and an update handler that calls `SetText` |
 
-The toolbar classes have a [table of their own](../README.md#4-add-toolbars).
+As in MFC, an item is disabled while nothing on the route handles its command,
+an update handler that only calls `SetCheck` leaves the item enabled, and a
+disabled command is not executed by its shortcut either. For toolbar buttons
+this requires `WFCToolBarButton.Command` with an enum value; a button with an
+integer `CommandId` keeps its state when nothing handles it. Menus are updated
+when they open, and toolbars and status bars when the application is idle.
+
+Register each command in the class that has the `ON_COMMAND` entry in C++. Do
+not move the handlers of views and documents to the frame.
+
+The toolbar classes have a [table of their own](../README.md#5-add-toolbars).
 
 ### Window messages
 
@@ -267,6 +286,9 @@ void CScribbleView::OnUpdatePenThick(CCmdUI* pCmdUI)
 }
 ```
 
+`IDR_MAINFRAME` has a menu item, the accelerator Ctrl+T, and a toolbar button
+for `ID_PEN_THICK`.
+
 ### Document
 
 `Serialize` runs for both loading and storing. `WFCArchive` has no operators and
@@ -332,24 +354,15 @@ public class ScribbleDocument : WFCDocument
 }
 ```
 
-### Command routing
+### Commands
 
-MFC offers a command to the view before the frame. WFC does not, so give the
-views an interface that the frame calls:
+The `ID_*` constants become an enum:
 
 ```csharp
-public static class CommandId
+public enum ScribbleCommand
 {
     // Keep the values of resource.h.
-    public const int PenThick = 32771;
-}
-
-public interface ICommandTarget
-{
-    /// <summary>Returns false if this object does not handle the command.</summary>
-    bool QueryCommand(int commandId, out bool enabled, out bool isChecked);
-
-    void ExecuteCommand(int commandId);
+    PenThick = 32771
 }
 ```
 
@@ -359,7 +372,7 @@ public interface ICommandTarget
 using System.Drawing.Printing;
 using DrSounds.WFC;
 
-public class ScribbleView : WFCView, ICommandTarget
+public class ScribbleView : WFCView
 {
     private Stroke? current;
 
@@ -367,6 +380,10 @@ public class ScribbleView : WFCView, ICommandTarget
     {
         DoubleBuffered = true;
         ResizeRedraw = true;
+
+        // BEGIN_MESSAGE_MAP
+        CommandMap.OnCommand(ScribbleCommand.PenThick, OnPenThick);
+        CommandMap.OnUpdateCommandUI(ScribbleCommand.PenThick, OnUpdatePenThick);
     }
 
     private ScribbleDocument? Scribble => Document as ScribbleDocument;
@@ -438,30 +455,23 @@ public class ScribbleView : WFCView, ICommandTarget
         return printDocument;
     }
 
-    // OnUpdatePenThick
-    public bool QueryCommand(int commandId, out bool enabled, out bool isChecked)
+    private void OnPenThick()
     {
-        enabled = Scribble is not null;
-        isChecked = Scribble?.PenWidth > 2;
-        return commandId == CommandId.PenThick;
+        if (Scribble is not { } document)
+            return;
+        document.PenWidth = document.PenWidth > 2 ? 2 : 5;
+        document.SetModified();
     }
 
-    // OnPenThick
-    public void ExecuteCommand(int commandId)
-    {
-        if (commandId == CommandId.PenThick && Scribble is { } document)
-        {
-            document.PenWidth = document.PenWidth > 2 ? 2 : 5;
-            document.SetModified();
-        }
-    }
+    private void OnUpdatePenThick(WFCCmdUI cmdUI) => cmdUI.SetCheck(Scribble?.PenWidth > 2);
 }
 ```
 
 ### Frame
 
-The frame's own menu items are private, but `MainMenuStrip` is public. The menu
-and the toolbar share one implementation of each command.
+The frame creates the menu and the toolbar. It does not handle the command,
+because the view does. The frame's own menu items are private, but
+`MainMenuStrip` is public.
 
 ```csharp
 using System.Diagnostics.CodeAnalysis;
@@ -476,14 +486,13 @@ public class ScribbleFrame : WFCFrame
         Text = AppTitle;
 
         ToolStripMenuItem penMenu = new("&Pen");
-        AddMenuCommand(penMenu, CommandId.PenThick, "&Thick Line", Keys.Control | Keys.T);
+        AddMenuCommand(penMenu, ScribbleCommand.PenThick, "&Thick Line", Keys.Control | Keys.T);
         MainMenuStrip!.Items.Insert(2, penMenu);
-        TrackMenuState(penMenu);
 
         WFCToolBar penBar = new() { Name = "Pen", Title = "Pen" };
         penBar.ToolBarCtrl.AddButtons(new WFCToolBarButton
         {
-            CommandId = CommandId.PenThick,
+            Command = ScribbleCommand.PenThick,
             Text = "Thick",
             Style = WFCToolBarButtonStyle.Check
         });
@@ -499,71 +508,8 @@ public class ScribbleFrame : WFCFrame
             : value?.EndsWith(" - WFC") == true ? value[..^3] + AppTitle
             : value;
     }
-
-    private ICommandTarget? Target => GetActiveView() as ICommandTarget;
-
-    protected override void OnCommand(WFCToolBarCommandEventArgs e)
-    {
-        // Check the state again, because a shortcut can arrive before the state is updated.
-        if (Target is { } target && target.QueryCommand(e.CommandId, out bool enabled, out _))
-        {
-            if (enabled)
-                target.ExecuteCommand(e.CommandId);
-            return;
-        }
-        base.OnCommand(e);
-    }
-
-    protected override void OnUpdateCommandUI(WFCToolBarUpdateEventArgs e)
-    {
-        base.OnUpdateCommandUI(e);
-        if (e.CommandId < WFCCommandId.FileNew)
-        {
-            QueryState(e.CommandId, out bool enabled, out bool isChecked);
-            e.Enable(enabled);
-            e.SetCheck(isChecked ? CheckState.Checked : CheckState.Unchecked);
-        }
-    }
-
-    // Like MFC, a command that nothing handles is disabled.
-    private void QueryState(int commandId, out bool enabled, out bool isChecked)
-    {
-        enabled = isChecked = false;
-        if (Target is not { } target || !target.QueryCommand(commandId, out enabled, out isChecked))
-            enabled = isChecked = false;
-    }
-
-    private void AddMenuCommand(ToolStripMenuItem menu, int commandId, string text, Keys shortcut = Keys.None)
-    {
-        ToolStripMenuItem item = new(text) { Tag = commandId, ShortcutKeys = shortcut };
-        item.Click += (_, _) => OnCommand(new WFCToolBarCommandEventArgs(commandId, item));
-        menu.DropDownItems.Add(item);
-    }
-
-    private void TrackMenuState(ToolStripMenuItem menu)
-    {
-        menu.DropDownOpening += (_, _) =>
-        {
-            foreach (ToolStripMenuItem item in menu.DropDownItems.OfType<ToolStripMenuItem>())
-                if (item.Tag is int commandId)
-                {
-                    QueryState(commandId, out bool enabled, out bool isChecked);
-                    item.Enabled = enabled;
-                    item.Checked = isChecked;
-                }
-        };
-        // The shortcut of a disabled item does not work, so do not leave a stale state behind.
-        menu.DropDownClosed += (_, _) =>
-        {
-            foreach (ToolStripMenuItem item in menu.DropDownItems.OfType<ToolStripMenuItem>())
-                item.Enabled = true;
-        };
-    }
 }
 ```
-
-If the frame or the application handles commands too, add their identifiers to
-`QueryState` and `OnCommand` after the view.
 
 ### Application
 
@@ -886,7 +832,7 @@ The same template works for text, XML, and other formats that do not use
 
 ## Where WFC does less than MFC
 
-This describes version 0.2.8. `NewDocument`,
+This describes the version after 0.2.8, which adds `CommandMap`. `NewDocument`,
 `OpenDocument`, `CloseDocument`, and the question about unsaved changes with
 tabs are not in version 0.2.0. Check the source before you work around something,
 because it may have been added since. If the application needs a feature that is
@@ -900,8 +846,10 @@ large parts of `WFCFrame`.
 | The title of a new document is the title of the template, without a number | Set `Title` in the view's `OnLoad` if needed |
 | The window title ends with "WFC", and is "Form1" before the first document | Override `Text`, as in the example |
 | `Icon` of a template is not shown in windows | Set `Icon` of the frame in its constructor |
-| **Help > About** does nothing | Add a handler through `MainMenuStrip`: `helpToolStripMenuItem`, `aboutToolStripMenuItem` |
-| Menus are not updated by `OnUpdateCommandUI` | Use `DropDownOpening`, as in the example |
+| **Help > About** does nothing | Handle `WFCCommand.AppAbout` in the application, as `ID_APP_ABOUT` in MFC |
+| `SetRadio` shows a check mark in menus, not a bullet | Report it if it matters |
+| The route has no document template and no child frame. In a view with several panes, WFC does not know which one is active | Override `OnCmdMsg` |
+| Command descriptions (`ID_...` strings) are not shown in a status bar | Set `ToolTipText` |
 | Ctrl+Z, Y, X, C, V, and P go to the active view first, even if a text box in it or in a toolbar has the focus | Implement `Can...` and the edit methods for the focused control |
 | No status bar, dockable panes, or ribbon | Add a `StatusStrip`. `DockControlBar` accepts any control, but gives it a fixed height |
 | `ProfileDirectory` stores toolbars only | Use the registry or your own file for settings |
@@ -916,6 +864,8 @@ large parts of `WFCFrame`.
   an unchanged document as modified.
 - Forgetting to call `UpdateAllViews` after changing the document in a command.
 - Changing the order or type of serialized fields without a new version number.
+- Giving two commands the same number, also in different enums. All enums share
+  one range of numbers, and `WFCCommand` uses numbers from 0xE100.
 - Reusing a command identifier. The saved toolbars refer to it.
 - Accessing controls from a background thread. MFC often tolerated it through
   raw handles; Windows Forms does not.
