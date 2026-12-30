@@ -22,7 +22,11 @@ namespace DrSounds.WFC
             dialog.ShowDialog(this);
         }
 
-        internal void NotifyChangeVisualManager() => OnChangeVisualManager();
+        internal void NotifyChangeVisualManager()
+        {
+            UpdateThemedFrame();
+            OnChangeVisualManager();
+        }
 
 #if WINDOWS
         /// <inheritdoc/>
@@ -30,6 +34,7 @@ namespace DrSounds.WFC
         {
             // The user may have turned high contrast on or off.
             WFCVisualManager.Apply();
+            UpdateThemedFrame();
             base.OnSystemColorsChanged(e);
         }
 #endif

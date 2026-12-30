@@ -148,12 +148,16 @@ namespace DrSounds.WFC
             if (!DesignMode)
                 WFCPopupMenu.Attach(this);
 #endif
+            UpdateThemedFrame();
         }
 
         /// <inheritdoc/>
         protected override void OnHandleDestroyed(EventArgs e)
         {
             WFCPlatform.Idle -= Application_Idle;
+#if WINDOWS
+            themedFrame?.Reset();
+#endif
             base.OnHandleDestroyed(e);
         }
 

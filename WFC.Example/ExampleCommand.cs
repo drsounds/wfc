@@ -9,6 +9,7 @@ namespace DrSounds.WFC.Example
         ZoomLarge = 3,
         ViewOutput = 4,
         ViewNotes = 5,
+        ThemedFrame = 6,
         // In the order of the View > Theme menu, like ID_VIEW_APPLOOK_* in an MFC project.
         ThemeDefault = 20,
         ThemeWindows = 21,
