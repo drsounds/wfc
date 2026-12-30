@@ -1,7 +1,7 @@
 # WFC
 
 WFC is a Windows Forms document/view library inspired by MFC. It provides
-document templates, a tabbed frame, binary serialization, and notifications
+document templates, tabbed or MDI frames, binary serialization, and notifications
 between views of a document.
 
 ## Purpose
@@ -30,8 +30,10 @@ dotnet run --project WFC.Example/WFC.Example.csproj
 
 In the application, select **File > New**, choose the example document, and
 type some text. Use **File > Save** to save it and **File > Open** to load it
-again. The asterisk in the tab indicates unsaved changes. The example also
-supports Undo, Redo, Cut, Copy, Paste, Print, and Print Preview.
+again. The example uses MDI child windows: create multiple documents and use
+the **Window** menu to switch between or arrange them. An asterisk in a window
+title indicates unsaved changes. The example also supports Undo, Redo, Cut,
+Copy, Paste, Print, and Print Preview.
 
 ## Tutorial: create a text document
 
@@ -125,7 +127,7 @@ The guard prevents a refresh from being mistaken for a user edit.
 
 ### View commands and printing
 
-The frame routes edit commands to the selected tab's `WFCView`. Override
+The frame routes edit commands to the active document's `WFCView`. Override
 `CanUndo`, `CanRedo`, `CanCut`, `CanCopy`, and `CanPaste` and the corresponding
 `Undo`, `Redo`, `Cut`, `Copy`, and `Paste` methods to expose the operations
 your view supports. The default implementations disable these commands.
@@ -177,6 +179,13 @@ document for that template, prompting about unsaved changes first. Both types
 use parameterless constructors by default; set `DocumentFactory` or
 `ViewFactory` when construction needs dependencies. `FileExtension` defaults
 to `.wfc` and must contain only letters and digits after the optional dot.
+
+Documents open in tabs by default. To use MFC-style MDI child windows instead,
+set `UseMdi = true` in `InitInstance` before returning. The Window menu lists
+open children and provides cascade, tile, and arrange-icons commands. Closing
+an MDI child or the frame prompts to save modified documents; cancelling keeps
+the affected windows open. File, edit, and print commands act on the active
+child. The same template types work in both modes.
 
 ## Build and release the NuGet package
 

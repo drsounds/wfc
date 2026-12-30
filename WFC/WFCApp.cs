@@ -12,6 +12,9 @@
         /// <summary>Gets the registered document templates in registration order.</summary>
         public IReadOnlyList<WFCDocTemplate> DocTemplates => docTemplates.AsReadOnly();
 
+        /// <summary>Gets or sets whether documents open in MDI child windows instead of tabs.</summary>
+        public bool UseMdi { get; set; }
+
         /// <summary>Registers a document template.</summary>
         /// <param name="docTemplate">The template to register.</param>
         /// <exception cref="ArgumentNullException"><paramref name="docTemplate"/> is null.</exception>
@@ -31,7 +34,7 @@
             if (!InitInstance())
                 return false;
 
-            Application.Run(new WFCFrame { App = this });
+            Application.Run(new WFCFrame(UseMdi) { App = this });
             return true;
         }
     }
