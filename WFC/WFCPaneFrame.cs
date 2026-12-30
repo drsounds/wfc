@@ -34,6 +34,9 @@ namespace DrSounds.WFC
 #endif
             group.Dock = DockStyle.Fill;
             Controls.Add(group);
+#if WINDOWS
+            WFCPopupMenu.Attach(this);
+#endif
             group.Visible = true;
             UpdateFrame();
         }

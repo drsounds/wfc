@@ -144,6 +144,10 @@ namespace DrSounds.WFC
             base.OnHandleCreated(e);
             // The event is static, so it may only refer to the frame while its window exists.
             WFCPlatform.Idle += Application_Idle;
+#if WINDOWS
+            if (!DesignMode)
+                WFCPopupMenu.Attach(this);
+#endif
         }
 
         /// <inheritdoc/>

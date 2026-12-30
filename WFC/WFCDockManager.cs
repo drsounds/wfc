@@ -785,6 +785,7 @@ namespace DrSounds.WFC
             WFCToolBarCtrl ctrl = entry.ToolBar!.ToolBarCtrl;
             int index = ctrl.Items.IndexOf(item);
             ContextMenuStrip menu = new();
+            WFCPopupMenu.EnableAnimation(menu);
             menu.Items.Add("Delete", null, (_, _) => RemoveButton(entry, item));
             if (item is not ToolStripSeparator && index > 0)
             {
