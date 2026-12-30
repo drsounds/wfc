@@ -8,6 +8,21 @@ namespace DrSounds.WFC.Example
         ZoomNormal = 2,
         ZoomLarge = 3,
         ViewOutput = 4,
-        ViewNotes = 5
+        ViewNotes = 5,
+        // In the order of the View > Theme menu, like ID_VIEW_APPLOOK_* in an MFC project.
+        ThemeDefault = 20,
+        ThemeWindows = 21,
+        ThemeWindows7 = 22,
+        ThemeOffice2003 = 23,
+        ThemeOffice2003Olive = 24,
+        ThemeOffice2003Silver = 25,
+        ThemeVS2005 = 26,
+        ThemeOffice2007 = 27,
+        ThemeOffice2007Black = 28,
+        ThemeOffice2007Silver = 29,
+        ThemeOffice2007Aqua = 30,
+        ThemeOffice2010 = 31,
+        ThemeOffice2010Blue = 32,
+        ThemeOffice2010Black = 33
     }
 }

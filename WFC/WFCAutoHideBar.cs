@@ -72,14 +72,12 @@ namespace DrSounds.WFC
 
         protected override void OnPaintBackground(PaintEventArgs pevent)
         {
-            using SolidBrush brush = new(SystemColors.Control);
-            pevent.Graphics.FillRectangle(brush, ClientRectangle);
+            WFCVisualManager.Current.OnFillPaneBackground(pevent.Graphics, ClientRectangle);
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
-            using Pen border = new(SystemColors.ControlDark);
             using StringFormat format = new() { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
             if (IsVertical)
                 format.FormatFlags |= StringFormatFlags.DirectionVertical;
@@ -87,9 +85,7 @@ namespace DrSounds.WFC
             foreach ((_, WFCDockablePane pane, Rectangle bounds) in items)
             {
                 bool selected = pane == hot || manager.FlyoutPane == pane;
-                using (SolidBrush back = new(selected ? SystemColors.ControlLightLight : SystemColors.Control))
-                    e.Graphics.FillRectangle(back, bounds);
-                e.Graphics.DrawRectangle(border, bounds.X, bounds.Y, bounds.Width - 1, bounds.Height - 1);
+                Color textColor = WFCVisualManager.Current.OnDrawAutoHideButton(e.Graphics, bounds, selected);
                 Rectangle text = bounds;
                 if (pane.Image is { } image)
                 {
@@ -103,7 +99,7 @@ namespace DrSounds.WFC
                         ? Rectangle.FromLTRB(bounds.Left, imageBounds.Bottom, bounds.Right, bounds.Bottom)
                         : Rectangle.FromLTRB(imageBounds.Right, bounds.Top, bounds.Right, bounds.Bottom);
                 }
-                using SolidBrush fore = new(SystemColors.ControlText);
+                using SolidBrush fore = new(textColor);
                 e.Graphics.DrawString(pane.Text, Font, fore, text, format);
             }
         }
@@ -216,9 +212,8 @@ namespace DrSounds.WFC
 
         protected override void OnPaintBackground(PaintEventArgs pevent)
         {
-            using SolidBrush brush = new(SystemColors.Control);
-            pevent.Graphics.FillRectangle(brush, ClientRectangle);
-            using Pen pen = new(SystemColors.ControlDark);
+            WFCVisualManager.Current.OnFillPaneBackground(pevent.Graphics, ClientRectangle);
+            using Pen pen = new(WFCVisualManager.Current.ColorTable.PaneBorder);
             pevent.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
         }
 

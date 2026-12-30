@@ -69,6 +69,7 @@ Microsoft, Windows, and MFC are trademarks of Microsoft.
 - ✅ 🧰 Customizable rebars and toolbars that dock, float, and remember their layout (`CReBar`, `CToolBar`)
 - ✅ 📌 Dockable panes with tabs, floating windows, and auto hide (`CDockablePane`)
 - ✅ 🎞️ Animations with transitions and keyframes (`CAnimationController`, `CKeyFrame`)
+- ✅ 🖌️ Themes for menus, toolbars, and panes in the look of Office, Visual Studio, and Windows (`CMFCVisualManager`)
 - ✅ 🎛️ Command routing with enums, for menus, toolbars, and shortcuts (`ON_COMMAND`, `ON_UPDATE_COMMAND_UI`)
 - ✅ 💾 Binary serialization for loading and saving documents, also in the file format of MFC (`CArchive`)
 - ✅ 🖨️ Print, Print Preview, and Print Setup
@@ -140,6 +141,8 @@ What is different there:
 - A floating toolbar docks when you drag its grip, not its caption.
 - A floating pane docks when you drag the caption inside its window.
 - Print Setup is a dialog of Majorsilence.Forms.
+- Themes do not change the selected item in the menu bar, check marks, and
+  separators.
 - The menu bar is in the window, also on macOS.
 - A command line argument with a slash can be a path, so prefer `-p` to `/p`.
 
@@ -675,7 +678,57 @@ The layout of the panes is saved with the toolbars. While the focus is in a
 pane, the pane comes first on the command route: handle commands with its
 `CommandMap`, and Cut, Copy, Paste, and Undo act on its focused text box.
 
-### 7. Animate a view
+### 7. Choose a theme
+
+![The example with the Office 2003, Office 2007, Office 2010, and Visual Studio 2005 themes](https://raw.githubusercontent.com/drsounds/wfc/HEAD/docs/themes.png)
+
+A visual manager draws the menus, toolbars, status bar, and dockable panes, like
+`CMFCVisualManager` in MFC. Set it in `InitInstance`, or at any time later:
+
+```csharp
+WFCVisualManager.SetDefaultManager<WFCVisualManagerOffice2003>();
+WFCVisualManager.SetDefaultManager(new WFCVisualManagerOffice2007(WFCOffice2007Style.Silver));
+WFCVisualManager.SetDefaultManager(null);   // The default look of Windows Forms.
+```
+
+| Class | Look | Styles |
+| --- | --- | --- |
+| `WFCVisualManager` | The default look of Windows Forms | |
+| `WFCVisualManagerWindows` | The native look and the system colors | |
+| `WFCVisualManagerWindows7` | Windows 7 | |
+| `WFCVisualManagerOffice2003` | Office 2003 | `Blue`, `Olive`, `Silver` |
+| `WFCVisualManagerVS2005` | Visual Studio 2005 | |
+| `WFCVisualManagerOffice2007` | Office 2007 | `LunaBlue`, `ObsidianBlack`, `Silver`, `Aqua` |
+| `WFCVisualManagerOffice2010` | Office 2010 | `Silver`, `Blue`, `Black` |
+
+Try them in the **View > Theme** menu of the example. WFC does not save the choice of the user.
+
+Ordinary `MenuStrip`, `ToolStrip`, and `ContextMenuStrip` controls get the theme too, unless you
+have set their `RenderMode` or `Renderer`. Document tabs, title bars, and the controls in views
+and dialogs keep the look of Windows. While Windows has a high-contrast theme, the default look
+is used.
+
+For a theme of your own, override the colors that you want to change:
+
+```csharp
+public class DarkRedColors : WFCColorTable
+{
+    public override Color MenuStripGradientBegin => Color.DarkRed;
+    public override Color MenuStripGradientEnd => Color.DarkRed;
+    public override Color MenuStripText => Color.White;
+}
+
+public class DarkRedManager : WFCVisualManager
+{
+    protected override WFCColorTable CreateColorTable() => new DarkRedColors();
+}
+```
+
+Override `CreateRenderer` to draw menus and toolbars yourself, or methods such as
+`OnDrawPaneCaption` and `OnFillBarBackground` for the other parts. Override
+`OnChangeVisualManager` of the frame to adapt your own controls when the theme changes.
+
+### 8. Animate a view
 
 The animation classes work like those of MFC. A `WFCAnimation` is a number, point,
 size, rectangle, or color that changes over time. Add transitions to it, start its
