@@ -32,6 +32,8 @@ namespace DrSounds.WFC
         protected override WFCColorTable CreateColorTable() => new Colors();
 
         /// <inheritdoc/>
-        protected override ToolStripRenderer? CreateRenderer() => new NativeRenderer();
+        protected override ToolStripRenderer? CreateRenderer() =>
+            // The visual style of Windows cannot be recolored.
+            CurrentSkin is null ? new NativeRenderer() : base.CreateRenderer();
     }
 }

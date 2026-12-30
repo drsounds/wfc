@@ -70,6 +70,7 @@ Microsoft, Windows, and MFC are trademarks of Microsoft.
 - ✅ 📌 Dockable panes with tabs, floating windows, and auto hide (`CDockablePane`)
 - ✅ 🎞️ Animations with transitions and keyframes (`CAnimationController`, `CKeyFrame`)
 - ✅ 🖌️ Themes for menus, toolbars, and panes in the look of Office, Visual Studio, and Windows (`CMFCVisualManager`)
+- ✅ 🎨 Skins: the user chooses a tint and an accent for any theme
 - ✅ 🌫️ Menus that fade in and out, as in Office (`CMFCPopupMenu::SetAnimationType`)
 - ✅ 🎛️ Command routing with enums, for menus, toolbars, and shortcuts (`ON_COMMAND`, `ON_UPDATE_COMMAND_UI`)
 - ✅ 💾 Binary serialization for loading and saving documents, also in the file format of MFC (`CArchive`)
@@ -730,6 +731,26 @@ public class DarkRedManager : WFCVisualManager
 Override `CreateRenderer` to draw menus and toolbars yourself, or methods such as
 `OnDrawPaneCaption` and `OnFillBarBackground` for the other parts. Override
 `OnChangeVisualManager` of the frame to adapt your own controls when the theme changes.
+
+#### Tint and accent
+
+![The example with a skin, and the Colors dialog](https://raw.githubusercontent.com/drsounds/wfc/HEAD/docs/skins.png)
+
+A skin recolors any theme with two colors. The tint is for the menu bar, toolbars, status bar, and
+panes, and the accent for the selected menu item, toolbar buttons, and the caption of the active pane:
+
+```csharp
+AddMenuCommand(viewMenu, WFCCommand.ViewSkin, "&Colors...");   // Lets the user choose the colors.
+WFCVisualManager.SetSkin(new WFCSkin(tint: Color.DarkSlateBlue, accent: Color.Orange));   // Or choose them in code.
+WFCVisualManager.SetSkin(new WFCSkin(accent: Color.Orange));   // The rest keeps the colors of the theme.
+WFCVisualManager.SetSkin(null);
+```
+
+The Colors dialog previews the colors in the application, and saves them in the `ProfileDirectory`. They
+are used again when the application starts, instead of those from code. Text turns black or white where it
+would not be readable, and toolbars stay light enough for their images.
+
+#### Menu animation
 
 Menus, submenus, and context menus fade in and out with every theme, unless the user has turned
 off the animation of menus in Windows. You can change that for the application:

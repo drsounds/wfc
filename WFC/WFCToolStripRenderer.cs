@@ -179,9 +179,9 @@ namespace DrSounds.WFC
 #endif
                 return null;
             if (!item.Enabled)
-                return Colors.DisabledText;
+                return item.IsOnDropDown ? Colors.DisabledText : Colors.ToolStripDisabledText;
             if (item.IsOnDropDown)
-                return Colors.MenuText;
+                return item.Selected || item.Pressed ? Colors.MenuSelectedText : Colors.MenuText;
             return item.Owner switch
             {
                 MenuStrip => item.Pressed ? Colors.MenuText : item.Selected ? Colors.MenuStripSelectedText : Colors.MenuStripText,

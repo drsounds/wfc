@@ -19,6 +19,9 @@ namespace DrSounds.WFC
         /// <summary>Gets the color of the text in open menus, also for a title in the menu bar whose menu is open.</summary>
         public virtual Color MenuText => SystemColors.ControlText;
 
+        /// <summary>Gets the color of the text of the selected item in open menus.</summary>
+        public virtual Color MenuSelectedText => MenuText;
+
         /// <summary>Gets the color of the text in toolbars.</summary>
         public virtual Color ToolStripText => SystemColors.ControlText;
 
@@ -30,6 +33,9 @@ namespace DrSounds.WFC
 
         /// <summary>Gets the color of the text of disabled menu items and buttons.</summary>
         public virtual Color DisabledText => SystemColors.GrayText;
+
+        /// <summary>Gets the color of the text of disabled items in the menu bar, toolbars, and the status bar.</summary>
+        public virtual Color ToolStripDisabledText => DisabledText;
 
         /// <summary>Gets the color of the text next to a toolbar in a rebar, or an empty color for that of the rebar.</summary>
         public virtual Color ToolStripPanelText => Color.Empty;

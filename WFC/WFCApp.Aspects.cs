@@ -102,6 +102,7 @@ namespace DrSounds.WFC
         /// <summary>Called when a frame loads, before it restores the user's toolbars and panes.</summary>
         internal void AttachFrame(WFCFrame frame)
         {
+            RestoreSkin();
             Services.StartAll();
             Features.AttachFrame(frame);
             frame.UpdatePreferencesMenu();
