@@ -41,6 +41,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="MfcAnimationCurves.txt" LogicalName="MfcAnimationCurves.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\WFC\WFC.csproj" />
     <ProjectReference Include="..\WFC.Example\WFC.Example.csproj" />
   </ItemGroup>
