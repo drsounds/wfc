@@ -1,7 +1,5 @@
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
-using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
 
 namespace DrSounds.WFC
 {
@@ -259,7 +257,7 @@ namespace DrSounds.WFC
         /// <param name="index">The zero-based index of the button.</param>
         public void DeleteButton(int index)
         {
-            ToolStripItem item = Items[index];
+            ToolStripItem item = (ToolStripItem)Items[index];
             Items.RemoveAt(index);
             item.Dispose();
         }
@@ -269,7 +267,7 @@ namespace DrSounds.WFC
         /// <param name="newIndex">The zero-based index of the button after the move.</param>
         public void MoveButton(int oldIndex, int newIndex)
         {
-            ToolStripItem item = Items[oldIndex];
+            ToolStripItem item = (ToolStripItem)Items[oldIndex];
             ArgumentOutOfRangeException.ThrowIfNegative(newIndex);
             ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(newIndex, Items.Count);
             buttons.TryGetValue(item, out ButtonData? data);
@@ -284,7 +282,7 @@ namespace DrSounds.WFC
         /// <returns>A copy of the button's current properties.</returns>
         public WFCToolBarButton GetButton(int index)
         {
-            ToolStripItem item = Items[index];
+            ToolStripItem item = (ToolStripItem)Items[index];
             buttons.TryGetValue(item, out ButtonData? data);
             return new WFCToolBarButton
             {
@@ -292,7 +290,7 @@ namespace DrSounds.WFC
                 CommandId = data?.CommandId ?? 0,
                 ImageIndex = data?.ImageIndex ?? item.ImageIndex,
                 Image = data?.Image,
-                Style = data?.Style ?? DefaultStyle(item),
+                Style = data?.Style ?? DefaultStyleOf(item),
                 State = GetItemState(item),
                 Text = item.Text ?? string.Empty,
                 ToolTipText = data?.ToolTipText
@@ -305,7 +303,7 @@ namespace DrSounds.WFC
         /// <remarks>The item that represents the button is replaced, including any drop-down menu it had.</remarks>
         public void SetButton(int index, WFCToolBarButton button)
         {
-            _ = Items[index];
+            _ = (ToolStripItem)Items[index];
             InsertButton(index, button);
             DeleteButton(index + 1);
         }
@@ -318,14 +316,14 @@ namespace DrSounds.WFC
         /// <summary>Gets the command identifier of a button.</summary>
         /// <param name="index">The zero-based index of the button.</param>
         /// <returns>The command identifier, or zero for separators and items without a command.</returns>
-        public int GetCmdID(int index) => buttons.TryGetValue(Items[index], out ButtonData? data) ? data.CommandId : 0;
+        public int GetCmdID(int index) => buttons.TryGetValue((ToolStripItem)Items[index], out ButtonData? data) ? data.CommandId : 0;
 
         /// <summary>Sets the command identifier of a button or of an item added to <see cref="ToolStrip.Items"/>.</summary>
         /// <param name="index">The zero-based index of the button.</param>
         /// <param name="commandId">The command identifier.</param>
         public void SetCmdID(int index, int commandId)
         {
-            ButtonData data = GetData(Items[index]);
+            ButtonData data = GetData((ToolStripItem)Items[index]);
             data.CommandId = commandId;
             data.Command = null;
         }
@@ -336,7 +334,7 @@ namespace DrSounds.WFC
         public void SetCmdID(int index, Enum command)
         {
             ArgumentNullException.ThrowIfNull(command);
-            ButtonData data = GetData(Items[index]);
+            ButtonData data = GetData((ToolStripItem)Items[index]);
             data.CommandId = WFCCommandId.From(command);
             data.Command = command;
         }
@@ -438,7 +436,7 @@ namespace DrSounds.WFC
         /// <summary>Gets the bounds of a button in client coordinates.</summary>
         /// <param name="index">The zero-based index of the button.</param>
         /// <returns>The bounds, or an empty rectangle if the button is hidden.</returns>
-        public Rectangle GetItemRect(int index) => Items[index] is { Available: true } item ? item.Bounds : Rectangle.Empty;
+        public Rectangle GetItemRect(int index) => ((ToolStripItem)Items[index]) is { Available: true } item ? item.Bounds : Rectangle.Empty;
 
         /// <summary>Finds the button at a point.</summary>
         /// <param name="point">A point in client coordinates.</param>
@@ -563,7 +561,7 @@ namespace DrSounds.WFC
         {
             if (!buttons.TryGetValue(item, out ButtonData? data))
             {
-                data = new ButtonData { ImageIndex = item.ImageIndex, Style = DefaultStyle(item) };
+                data = new ButtonData { ImageIndex = item.ImageIndex, Style = DefaultStyleOf(item) };
                 buttons.Add(item, data);
                 HookItem(item);
             }
@@ -619,10 +617,40 @@ namespace DrSounds.WFC
         /// <summary>Gets the size that shows all buttons, with room to drop buttons on an empty toolbar.</summary>
         internal Size GetBandSize(int width = 0)
         {
+#if WINDOWS
             Size size = GetPreferredSize(new Size(width, 0));
+#else
+            Size size = MeasureItems(width);
+#endif
             int min = LogicalToDeviceUnits(24);
             return new Size(Math.Max(size.Width, min), Math.Max(size.Height, min));
         }
+
+#if !WINDOWS
+        /// <summary>Measures the buttons, because a toolbar of Majorsilence.Forms prefers the width of its container.</summary>
+        private Size MeasureItems(int width)
+        {
+            const int margin = 14; // The space that the toolbar leaves around its items.
+            bool vertical = LayoutStyle == ToolStripLayoutStyle.VerticalStackWithOverflow;
+            int line = 0, lineThickness = 0, length = 0, thickness = 0;
+            foreach (ToolStripItem item in Items.OfType<ToolStripItem>().Where(item => item.Available))
+            {
+                Size size = item.AutoSize ? item.GetPreferredSize(Size.Empty) : item.Size;
+                int along = vertical ? size.Height : size.Width;
+                if (width > 0 && line > 0 && line + along > width - margin)
+                {
+                    thickness += lineThickness;
+                    line = lineThickness = 0;
+                }
+                line += along;
+                lineThickness = Math.Max(lineThickness, vertical ? size.Width : size.Height);
+                length = Math.Max(length, line);
+            }
+            length += margin;
+            thickness += lineThickness;
+            return vertical ? new Size(thickness, length) : new Size(length, thickness);
+        }
+#endif
 
         /// <inheritdoc/>
         protected override void OnPaint(PaintEventArgs e)
@@ -664,7 +692,7 @@ namespace DrSounds.WFC
                 return;
             if (Parent is WFCReBar reBar)
                 reBar.StartDrag(this, PointToScreen(e.Location));
-            else if (Parent is WFCMiniFrame miniFrame)
+            else if (FindForm() is WFCMiniFrame miniFrame)
                 miniFrame.StartDrag(PointToScreen(e.Location));
         }
 
@@ -676,7 +704,7 @@ namespace DrSounds.WFC
             base.WndProc(ref m);
             // Buttons in a floating window work on the first click and leave the focus in the document. While
             // customizing, the dialog stays active. Otherwise a ToolStrip in an inactive window ignores that click.
-            if (m.Msg == WM_MOUSEACTIVATE && (Parent is WFCMiniFrame || DockManager is { IsCustomizing: true }))
+            if (m.Msg == WM_MOUSEACTIVATE && (FindForm() is WFCMiniFrame || DockManager is { IsCustomizing: true }))
                 m.Result = MA_NOACTIVATE;
         }
 
@@ -718,10 +746,10 @@ namespace DrSounds.WFC
             if (state == CheckState.Checked && StyleOf(item).HasFlag(WFCToolBarButtonStyle.CheckGroup))
             {
                 int index = Items.IndexOf(item);
-                for (int i = index - 1; i >= 0 && StyleOf(Items[i]).HasFlag(WFCToolBarButtonStyle.Group); i--)
-                    Uncheck(Items[i]);
-                for (int i = index + 1; i < Items.Count && StyleOf(Items[i]).HasFlag(WFCToolBarButtonStyle.Group); i++)
-                    Uncheck(Items[i]);
+                for (int i = index - 1; i >= 0 && StyleOf((ToolStripItem)Items[i]).HasFlag(WFCToolBarButtonStyle.Group); i--)
+                    Uncheck((ToolStripItem)Items[i]);
+                for (int i = index + 1; i < Items.Count && StyleOf((ToolStripItem)Items[i]).HasFlag(WFCToolBarButtonStyle.Group); i++)
+                    Uncheck((ToolStripItem)Items[i]);
             }
             button.CheckState = state;
             return true;
@@ -761,9 +789,9 @@ namespace DrSounds.WFC
         }
 
         private WFCToolBarButtonStyle StyleOf(ToolStripItem item) =>
-            buttons.TryGetValue(item, out ButtonData? data) ? data.Style : DefaultStyle(item);
+            buttons.TryGetValue(item, out ButtonData? data) ? data.Style : DefaultStyleOf(item);
 
-        private static WFCToolBarButtonStyle DefaultStyle(ToolStripItem item) => item switch
+        private static WFCToolBarButtonStyle DefaultStyleOf(ToolStripItem item) => item switch
         {
             ToolStripSeparator => WFCToolBarButtonStyle.Separator,
             ToolStripDropDownItem => WFCToolBarButtonStyle.DropDown,
@@ -838,7 +866,7 @@ namespace DrSounds.WFC
             // An item that returns to the toolbar already has the handlers.
             if (!hookedItems.Add(item))
                 return;
-            item.Disposed += (_, _) => hookedItems.Remove(item);
+            WFCPlatform.AddDisposed(item, (_, _) => hookedItems.Remove(item));
             if (item is ToolStripSplitButton splitButton)
             {
                 splitButton.ButtonClick += (_, _) => RaiseCommand(item);
@@ -895,8 +923,8 @@ namespace DrSounds.WFC
                 : ToolStripItemDisplayStyle.Text;
             item.TextImageRelation = TextImageRelation.ImageAboveText;
             string? toolTipText = string.IsNullOrEmpty(data.ToolTipText) ? data.CommandToolTipText : data.ToolTipText;
-            item.ToolTipText = toolTipText;
-            item.AccessibleName = hasText ? null : toolTipText;
+            item.ToolTipText = toolTipText!;
+            item.AccessibleName = (hasText ? null : toolTipText)!;
             item.AutoSize = hasText || buttonSize.IsEmpty;
             if (!item.AutoSize)
                 item.Size = buttonSize;

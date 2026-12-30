@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
-using System.Drawing.Printing;
 
 namespace DrSounds.WFC
 {
@@ -53,6 +52,14 @@ namespace DrSounds.WFC
             Name = "WFCFrame";
             base.Text = title;
             documentArea.Tabs.SelectedIndexChanged += documentTabs_SelectedIndexChanged;
+#if !WINDOWS
+            // Majorsilence.Forms has the event but not the method to override.
+            MdiChildActivate += (_, _) =>
+            {
+                if (IsMdiContainer)
+                    UpdateMenu();
+            };
+#endif
             MdiChildActivate += (_, _) => UpdateWindowTitle();
             Controls.Add(documentArea.Tabs);
             Controls.Add(standardMenu.Strip);
@@ -223,7 +230,7 @@ namespace DrSounds.WFC
         private Control DocumentControl =>
             documentMode == WFCDocumentMode.Sdi ? documentArea.Single : documentArea.Tabs;
 
-        private Control? ActiveDocumentHost => documentMode switch
+        private WFCHost? ActiveDocumentHost => documentMode switch
         {
             WFCDocumentMode.Mdi => ActiveMdiChild,
             WFCDocumentMode.Sdi => documentArea.Single.Controls.Cast<Control>().FirstOrDefault(),
@@ -231,7 +238,7 @@ namespace DrSounds.WFC
         };
         private WFCDocument? ActiveDocument => ActiveDocumentHost?.Tag as WFCDocument;
         private WFCView? ActiveView => ActiveDocumentHost?.Controls.OfType<WFCView>().FirstOrDefault();
-        private IEnumerable<Control> DocumentHosts => documentMode == WFCDocumentMode.Mdi
+        private IEnumerable<WFCHost> DocumentHosts => documentMode == WFCDocumentMode.Mdi
             ? MdiChildren
             : documentArea.Tabs.TabPages.Cast<Control>().Concat(documentArea.Single.Controls.Cast<Control>());
 
@@ -658,12 +665,12 @@ namespace DrSounds.WFC
         }
 
         /// <summary>Gets the windows of a document. Only MDI documents can have more than one.</summary>
-        private IEnumerable<Control> GetDocumentHosts(WFCDocument document) =>
+        private IEnumerable<WFCHost> GetDocumentHosts(WFCDocument document) =>
             DocumentHosts.Where(host => ReferenceEquals(host.Tag, document));
 
         private void ActivateDocument(WFCDocument document)
         {
-            Control host = ActiveDocument == document ? ActiveDocumentHost! : GetDocumentHosts(document).First();
+            WFCHost host = ActiveDocument == document ? ActiveDocumentHost! : GetDocumentHosts(document).First();
             if (host is Form child)
             {
                 if (child.WindowState == FormWindowState.Minimized)
@@ -678,10 +685,10 @@ namespace DrSounds.WFC
 
         private void RemoveDocument(WFCDocument document)
         {
-            Control[] hosts = GetDocumentHosts(document).ToArray();
+            WFCHost[] hosts = GetDocumentHosts(document).ToArray();
             document.ModifiedChanged -= document_ModifiedChanged;
             documentTemplates.Remove(document);
-            foreach (Control host in hosts)
+            foreach (WFCHost host in hosts)
             {
                 if (host.Controls.OfType<WFCView>().FirstOrDefault() is { } view)
                     view.Document = null;
@@ -692,7 +699,8 @@ namespace DrSounds.WFC
                 }
                 else
                 {
-                    host.Parent?.Controls.Remove(host);
+                    if (host is Control control)
+                        control.Parent?.Controls.Remove(control);
                     host.Dispose();
                 }
             }
@@ -736,7 +744,19 @@ namespace DrSounds.WFC
                 };
                 child.FormClosing += MdiChild_FormClosing;
                 child.FormClosed += MdiChild_FormClosed;
+#if !WINDOWS
+                if (Controls.OfType<MdiClient>().FirstOrDefault() is { ClientSize: { Width: > 0, Height: > 0 } area })
+                    child.Size = new Size(area.Width * 3 / 4, area.Height * 3 / 4);
+#endif
+#if WINDOWS
                 child.Show();
+#else
+                // Windows maximizes a new window if the active one is maximized.
+                bool maximize = ActiveMdiChild is { WindowState: FormWindowState.Maximized };
+                child.Show();
+                if (maximize)
+                    child.WindowState = FormWindowState.Maximized;
+#endif
             }
             else if (documentMode == WFCDocumentMode.Sdi)
             {
@@ -773,7 +793,7 @@ namespace DrSounds.WFC
         {
             if (sender is not Form { Tag: WFCDocument document } child)
                 return;
-            Control[] hosts = GetDocumentHosts(document).ToArray();
+            WFCHost[] hosts = GetDocumentHosts(document).ToArray();
             // Ask about each document once: when its last window closes, or for one of its windows if all of them close.
             bool closesAll = e.CloseReason is CloseReason.MdiFormClosing or CloseReason.FormOwnerClosing
                 or CloseReason.ApplicationExitCall or CloseReason.WindowsShutDown;
@@ -811,12 +831,12 @@ namespace DrSounds.WFC
             // An MDI frame changes its menu when it activates a window.
             if (!IsMdiContainer)
                 UpdateMenu();
-            foreach (IGrouping<WFCDocument, Control> hosts in DocumentHosts.Where(host => host.Tag is WFCDocument)
+            foreach (IGrouping<WFCDocument, WFCHost> hosts in DocumentHosts.Where(host => host.Tag is WFCDocument)
                 .GroupBy(host => (WFCDocument)host.Tag!))
             {
                 bool several = hosts.Skip(1).Any();
                 int number = 0;
-                foreach (Control host in hosts)
+                foreach (WFCHost host in hosts)
                 {
                     number++;
                     host.Text = $"{hosts.Key.Title}{(several ? $":{number}" : "")}{(hosts.Key.IsModified ? "*" : "")}";
@@ -824,6 +844,13 @@ namespace DrSounds.WFC
             }
             // Not Text, which sets the title of the application.
             // Windows itself adds a maximized MDI window, as "Application - [Document]".
+#if !WINDOWS
+            if (addToTitle && ActiveDocumentHost is Form { WindowState: FormWindowState.Maximized } maximized)
+            {
+                base.Text = $"{title} - [{maximized.Text}]";
+                return;
+            }
+#endif
             base.Text = !addToTitle || ActiveDocumentHost is not { } active
                 || active is Form { WindowState: FormWindowState.Maximized } ? title
                 : prefixTitle ? $"{active.Text} - {title}" : $"{title} - {active.Text}";

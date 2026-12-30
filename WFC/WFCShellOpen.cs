@@ -9,11 +9,15 @@ namespace DrSounds.WFC
     internal static class WFCShellOpen
     {
         private const int ConnectTimeout = 500;
+#if WINDOWS
         private const int AnyProcess = -1;
+#endif
 
+#if WINDOWS
         [DllImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool AllowSetForegroundWindow(int processId);
+#endif
 
         /// <summary>The name depends on the program and the session, so that other programs and desktops are not reached.</summary>
         private static string PipeName
@@ -23,7 +27,10 @@ namespace DrSounds.WFC
                 string path = Environment.ProcessPath ?? Application.ExecutablePath;
                 byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(path.ToUpperInvariant()));
                 using System.Diagnostics.Process process = System.Diagnostics.Process.GetCurrentProcess();
-                return $"DrSounds.WFC.{Convert.ToHexString(hash, 0, 16)}.{process.SessionId}";
+                // On macOS and Linux, the pipe is a file, and macOS allows only 103 characters with its long temporary folder.
+                return OperatingSystem.IsWindows()
+                    ? $"DrSounds.WFC.{Convert.ToHexString(hash, 0, 16)}.{process.SessionId}"
+                    : $"WFC.{Convert.ToHexString(hash, 0, 8)}.{process.SessionId}";
             }
         }
 
@@ -31,14 +38,32 @@ namespace DrSounds.WFC
         /// <returns>Whether another instance accepted the file.</returns>
         public static bool Send(string filePath)
         {
+            // On macOS and Linux, a connection fails if the other instance is just closing the pipe of an earlier one.
+            int attempts = OperatingSystem.IsWindows() ? 1 : 3;
+            for (int i = 0; i < attempts; i++)
+            {
+                if (TrySend(filePath, out bool connected))
+                    return true;
+                if (!connected)
+                    return false;
+            }
+            return false;
+        }
+
+        private static bool TrySend(string filePath, out bool connected)
+        {
+            connected = false;
             try
             {
                 using NamedPipeClientStream pipe = new(".", PipeName, PipeDirection.InOut,
                     PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 using CancellationTokenSource timeout = new(ConnectTimeout * 4);
                 pipe.Connect(ConnectTimeout);
+                connected = true;
+#if WINDOWS
                 // Windows only lets the process that the user started pass on the right to show a window.
                 AllowSetForegroundWindow(AnyProcess);
+#endif
                 byte[] path = Encoding.UTF8.GetBytes(filePath);
                 byte[] message = [.. BitConverter.GetBytes(path.Length), .. path];
                 byte[] answer = new byte[1];

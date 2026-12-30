@@ -2,11 +2,31 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFrameworks>net10.0-windows;net10.0</TargetFrameworks>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Nullable>enable</Nullable>
-    <UseWindowsForms>true</UseWindowsForms>
+    <!-- ComponentResourceManager.cs replaces a class of .NET on purpose. -->
+    <NoWarn>$(NoWarn);CS0436</NoWarn>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
+
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
+    <Using Include="System.Drawing.Printing" />
+  </ItemGroup>
+
+  <!-- macOS and Linux -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <PackageReference Include="Majorsilence.Forms.Avalonia" Version="26.13.1" />
+    <Using Include="Majorsilence.Forms" />
+    <Using Include="Majorsilence.Forms.Drawing" />
+    <Using Include="Majorsilence.Forms.Printing" />
+    <Using Include="System.Drawing" />
+    <Using Include="System.Drawing.SystemColors" Alias="SystemColors" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\WFC\WFC.csproj" />

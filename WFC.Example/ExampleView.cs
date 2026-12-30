@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Drawing.Printing;
 using System.Text;
 
 namespace DrSounds.WFC.Example
@@ -57,7 +56,7 @@ namespace DrSounds.WFC.Example
         public override bool CanRedo => textBox.CanRedo;
         public override bool CanCut => !textBox.ReadOnly && textBox.SelectionLength > 0;
         public override bool CanCopy => textBox.SelectionLength > 0;
-        public override bool CanPaste => !textBox.ReadOnly && textBox.CanPaste(DataFormats.GetFormat(DataFormats.UnicodeText));
+        public override bool CanPaste => !textBox.ReadOnly && Clipboard.ContainsText();
         public override bool CanPrint => Document is ExampleDocument;
 
         public override void Undo() => textBox.Undo();

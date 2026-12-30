@@ -1,4 +1,3 @@
-using System.Drawing.Printing;
 using System.Runtime.InteropServices;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Microsoft.Win32;
@@ -176,7 +175,7 @@ namespace DrSounds.WFC.Tests
             using CreateNew dialog = new(app.DocTemplates);
             Assert.AreEqual("Create", ((Button)dialog.AcceptButton!).Text);
             Assert.AreEqual("Cancel", ((Button)dialog.CancelButton!).Text);
-            using System.Windows.Forms.Timer timer = new() { Interval = 50 };
+            using Timer timer = new() { Interval = 50 };
             timer.Tick += (_, _) => dialog.AcceptButton.PerformClick();
             timer.Start();
             Assert.AreEqual(DialogResult.OK, dialog.ShowDialog());
@@ -256,6 +255,7 @@ namespace DrSounds.WFC.Tests
             CollectionAssert.AreEqual(new[] { "a.note", "b.note" }, frame.MdiChildren.Select(child => child.Text).ToArray());
         }
 
+#if WINDOWS
         [TestMethod]
         public void FileTypesAreRegistered()
         {
@@ -288,6 +288,7 @@ namespace DrSounds.WFC.Tests
                 return key?.GetValue(null) as string;
             }
         }
+#endif
 
         [TestMethod]
         public void StatusBarDescribesCommands()
@@ -313,7 +314,9 @@ namespace DrSounds.WFC.Tests
             menu.ShowDropDown();
             item.Select();
             Application.RaiseIdle(EventArgs.Empty);
+#if WINDOWS // In Majorsilence.Forms, only the pointer selects an item.
             Assert.AreEqual("Do this && that", statusBar.GetPaneText(0));
+#endif
             Assert.AreEqual("Line 1", statusBar.GetPaneText(2));
             Assert.AreEqual(Control.IsKeyLocked(Keys.NumLock), statusBar.Items[1].Enabled);
             menu.HideDropDown();
@@ -402,8 +405,14 @@ namespace DrSounds.WFC.Tests
                 Assert.AreEqual(name, frame.CurrentMenu!.Name);
                 CollectionAssert.AreEqual(new[] { name }, frame.Controls.OfType<MenuStrip>().Select(menu => menu.Name).ToArray());
                 Assert.AreEqual(0, frame.CurrentMenu.Top);
-                if (mode == WFCDocumentMode.Mdi && frame.CurrentMenu != main)
-                    Assert.AreEqual(1 + frame.MdiChildren.Length, Items(frame.CurrentMenu.MdiWindowListItem!).Length);
+                if (mode != WFCDocumentMode.Mdi || frame.CurrentMenu == main)
+                    return;
+#if !WINDOWS
+                // Majorsilence.Forms lists the windows when the menu opens.
+                frame.CurrentMenu.MdiWindowListItem!.ShowDropDown();
+                frame.CurrentMenu.MdiWindowListItem.HideDropDown();
+#endif
+                Assert.AreEqual(1 + frame.MdiChildren.Length, Items(frame.CurrentMenu.MdiWindowListItem!).Length);
             }
         }
 
@@ -543,17 +552,21 @@ namespace DrSounds.WFC.Tests
             using Bitmap enabled = Draw(toolBar, item => item.Enabled = true);
             Point center = new(toolBar.Items[0].Bounds.X + 2 + 8, toolBar.Items[0].Bounds.Y + toolBar.Items[0].Height / 2);
             (int left, int right) = (center.X - 4, center.X + 4);
+#if WINDOWS // Majorsilence.Forms draws a faint square.
             Assert.AreEqual(empty.GetPixel(right, center.Y), disabled.GetPixel(right, center.Y), "White is invisible.");
+#endif
             Assert.AreEqual(Color.White.ToArgb(), enabled.GetPixel(right, center.Y).ToArgb());
             Assert.IsTrue(disabled.GetPixel(left, center.Y).GetBrightness() < empty.GetPixel(left, center.Y).GetBrightness() - 0.2,
                 "Black is visible.");
             Assert.AreEqual(Color.Black.ToArgb(), enabled.GetPixel(left, center.Y).ToArgb());
+#if WINDOWS
             Assert.AreSame(image, toolBar.Items[0].Image);
+#endif
         }
 
         private static Bitmap Draw(WFCToolBarCtrl toolBar, Action<ToolStripItem>? change = null)
         {
-            change?.Invoke(toolBar.Items[0]);
+            change?.Invoke((ToolStripItem)toolBar.Items[0]);
             toolBar.PerformLayout();
             Bitmap bitmap = new(toolBar.Width, toolBar.Height);
             toolBar.DrawToBitmap(bitmap, new Rectangle(Point.Empty, toolBar.Size));
@@ -578,6 +591,7 @@ namespace DrSounds.WFC.Tests
             }
         }
 
+#if WINDOWS
         [DllImport("user32.dll", EntryPoint = "SendMessageW")]
         private static extern nint SendMessage(nint window, int message, nint wParam, nint lParam);
 
@@ -647,7 +661,7 @@ namespace DrSounds.WFC.Tests
             PrintView.Jobs.Clear();
 
             // The user accepts the dialog of Windows.
-            using System.Windows.Forms.Timer timer = new() { Interval = 200 };
+            using Timer timer = new() { Interval = 200 };
             nint owner = frame.Handle;
             timer.Tick += (_, _) =>
             {
@@ -665,5 +679,6 @@ namespace DrSounds.WFC.Tests
             Assert.IsTrue(app.ProcessShellCommand(new WFCCommandLineInfo { ShellCommand = WFCShellCommand.FilePrint, FileName = file }));
             CollectionAssert.AreEqual(new[] { (printer.PrinterName, true, 70) }, PrintView.Jobs);
         }
+#endif
     }
 }

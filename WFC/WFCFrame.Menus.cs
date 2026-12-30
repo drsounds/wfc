@@ -57,14 +57,14 @@ namespace DrSounds.WFC
             {
                 if (previous is not null)
                     ToolStripManager.RevertMerge(previous);
-                Control parent = previous?.Parent ?? this;
+                Control.ControlCollection siblings = previous?.Parent?.Controls ?? Controls;
                 // Not only hidden, because Windows Forms would still handle the shortcuts of a hidden menu.
-                parent.Controls.Remove(previous);
+                siblings.Remove(previous);
                 base.MainMenuStrip = next;
                 if (next is not null)
                 {
                     next.Visible = true;
-                    parent.Controls.Add(next);
+                    siblings.Add(next);
                 }
             }
             finally
@@ -79,12 +79,12 @@ namespace DrSounds.WFC
 
         private static ToolStrip? GetRoot(ToolStripItem item)
         {
-            ToolStrip? owner = item.Owner;
-            while (owner is ToolStripDropDown { OwnerItem: { } ownerItem })
-                owner = ownerItem.Owner;
-            return owner;
+            while (item.OwnerItem is { } ownerItem)
+                item = ownerItem;
+            return item.Owner;
         }
 
+#if WINDOWS
         /// <inheritdoc/>
         protected override void OnMdiChildActivate(EventArgs e)
         {
@@ -93,6 +93,7 @@ namespace DrSounds.WFC
                 UpdateMenu();
             base.OnMdiChildActivate(e);
         }
+#endif
 
         private void DisposeMenus()
         {

@@ -71,7 +71,7 @@ namespace is `DrSounds.WFC`.
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="DrSounds.WFC" Version="0.2.11" />
+    <PackageReference Include="DrSounds.WFC" Version="0.2.12" />
   </ItemGroup>
 </Project>
 ```
@@ -81,9 +81,10 @@ Command routing with `CommandMap`, `DocumentMode`, `WFCFormView`, `WFCScrollView
 `WFCDialog`, and designer support need version 0.2.9 or later. Version 0.2.10 adds
 the command line, file types, `WFCStatusBar`, `MenuFactory`, `AddAccelerator`,
 `NewWindow`, and Print Setup. Version 0.2.11 adds `ArchiveFormat`, `SerializeObject`,
-`PrefixTitle`, `Flat`, and `WFCCommand.ViewToolBar`. To
-compile on Linux or macOS, pass `-p:EnableWindowsTargeting=true`; the
-application itself only runs on Windows.
+`PrefixTitle`, `Flat`, and `WFCCommand.ViewToolBar`. Version 0.2.12 adds a
+preview for macOS and Linux, for applications that target `net10.0`; see the
+README. A `net10.0-windows` application only runs on Windows. To compile it on
+Linux or macOS, pass `-p:EnableWindowsTargeting=true`.
 
 ### 3. Port in this order
 
@@ -694,7 +695,7 @@ For text, XML, and other formats that do not use `CArchive`, read or write
 
 ## Where WFC does less than MFC
 
-This describes version 0.2.11. Check the source before you work around something,
+This describes version 0.2.12. Check the source before you work around something,
 because it may have been added since. If the application needs a feature that is
 missing here, tell the user, and suggest adding it to WFC instead of copying
 large parts of `WFCFrame`.

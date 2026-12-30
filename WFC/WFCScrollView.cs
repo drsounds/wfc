@@ -53,7 +53,7 @@ namespace DrSounds.WFC
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
-            System.Drawing.Drawing2D.GraphicsState state = e.Graphics.Save();
+            GraphicsState state = e.Graphics.Save();
             e.Graphics.TranslateTransform(AutoScrollPosition.X, AutoScrollPosition.Y);
             OnDraw(e.Graphics);
             e.Graphics.Restore(state);

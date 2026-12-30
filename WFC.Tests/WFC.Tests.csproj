@@ -1,14 +1,37 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFrameworks>net10.0-windows;net10.0</TargetFrameworks>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Nullable>enable</Nullable>
-    <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
     <!-- The test views are never opened in the designer. -->
     <NoWarn>$(NoWarn);WFO1000</NoWarn>
   </PropertyGroup>
+
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
+    <Using Include="System.Drawing.Printing" />
+    <Using Include="System.Windows.Forms.Timer" Alias="Timer" />
+  </ItemGroup>
+
+  <!-- macOS and Linux -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <!-- The Windows Forms designer only exists on Windows. -->
+    <Compile Remove="DesignerTests.cs" />
+    <PackageReference Include="Majorsilence.Forms.Headless" Version="26.13.1" />
+    <Using Include="Majorsilence.Forms" />
+    <Using Include="Majorsilence.Forms.Drawing" />
+    <Using Include="Majorsilence.Forms.Printing" />
+    <Using Include="System.Drawing" />
+    <Using Include="System.Drawing.SystemColors" Alias="SystemColors" />
+    <Using Include="System.Drawing.ColorTranslator" Alias="ColorTranslator" />
+    <Using Include="Majorsilence.Forms.Timer" Alias="Timer" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />

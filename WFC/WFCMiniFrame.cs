@@ -32,6 +32,13 @@ namespace DrSounds.WFC
                 toolBarCtrl.PrepareForBand(ToolStripLayoutStyle.Flow);
             else
                 band.Child.Dock = DockStyle.None;
+#if !WINDOWS
+            MinimizeBox = false;
+            MaximizeBox = false;
+            // The caption cannot start a drag to a side of the frame here, so the toolbar keeps a grip for it.
+            if (band.Child is WFCToolBarCtrl floating)
+                floating.GripStyle = ToolStripGripStyle.Visible;
+#endif
             Controls.Add(band.Child);
             band.Child.Visible = true;
             band.Child.Layout += Child_Layout;

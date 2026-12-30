@@ -1,3 +1,4 @@
+#if WINDOWS
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
@@ -124,3 +125,24 @@ namespace DrSounds.WFC
         }
     }
 }
+#else
+namespace DrSounds.WFC
+{
+    /// <summary>
+    /// macOS and Linux take the document types of an application from its bundle or its .desktop file, so there is nothing
+    /// to register when it runs.
+    /// </summary>
+    internal static class WFCShellFileTypes
+    {
+        public static string GetDisplayName(string filePath) => Path.GetFileName(filePath);
+
+        public static void Register(IEnumerable<WFCDocTemplate> templates, string iconDirectory, bool shellOpen, bool print)
+        {
+        }
+
+        public static void Unregister(IEnumerable<WFCDocTemplate> templates)
+        {
+        }
+    }
+}
+#endif

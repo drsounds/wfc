@@ -4,9 +4,7 @@ using System.ComponentModel;
 using System.Data;
 using System.Diagnostics.CodeAnalysis;
 using System.Drawing;
-using System.Drawing.Printing;
 using System.Text;
-using System.Windows.Forms;
 
 namespace DrSounds.WFC
 {

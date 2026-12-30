@@ -234,7 +234,7 @@ namespace DrSounds.WFC.Tests
             using AgeDialog dialog = new();
             string? initialText = null;
             // The dialog only looks at DialogResult between messages.
-            using System.Windows.Forms.Timer timer = new() { Interval = 50 };
+            using Timer timer = new() { Interval = 50 };
             timer.Tick += (_, _) =>
             {
                 initialText ??= dialog.Box.Text;

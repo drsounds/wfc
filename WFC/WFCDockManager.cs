@@ -353,7 +353,7 @@ namespace DrSounds.WFC
             {
                 int width = band.MiniFrame?.Width ?? band.Bounds.Width;
                 return new Point(point.X - Math.Clamp(grabOffset, 0, Math.Max(0, Math.Min(width, 200) - 30)),
-                    point.Y - SystemInformation.ToolWindowCaptionHeight / 2 - SystemInformation.FrameBorderSize.Height);
+                    point.Y - WFCPlatform.ToolWindowCaptionHeight / 2 - SystemInformation.FrameBorderSize.Height);
             }
         }
 
@@ -423,7 +423,7 @@ namespace DrSounds.WFC
             entry.DefaultButtons = new List<string>();
             for (int i = 0; i < ctrl.Items.Count; i++)
             {
-                ToolStripItem item = ctrl.Items[i];
+                ToolStripItem item = (ToolStripItem)ctrl.Items[i];
                 if (item is not ToolStripSeparator)
                 {
                     WFCToolBarCtrl.ButtonData data = ctrl.GetData(item);
@@ -499,7 +499,7 @@ namespace DrSounds.WFC
                 {
                     ctrl.InsertButton(index, definition.Button);
                     if (key != KeyOf(definition.Button.CommandId))
-                        ctrl.GetData(ctrl.Items[index]).Key = key;
+                        ctrl.GetData((ToolStripItem)ctrl.Items[index]).Key = key;
                 }
             }
         }
@@ -526,7 +526,7 @@ namespace DrSounds.WFC
             dialog = new WFCCustomizeDialog(this);
             dialog.FormClosed += (_, _) => dialog = null;
             // The toolbars must stay visible as targets for dragged commands.
-            Rectangle area = Screen.FromControl(frame).WorkingArea;
+            Rectangle area = Screen.FromControl(frame)!.WorkingArea;
             int top = frame.RectangleToScreen(new Rectangle(0, reBars[DockStyle.Top].Bottom, 1, 1)).Y + dialog.LogicalToDeviceUnits(40);
             dialog.Location = new Point(
                 Math.Clamp(frame.Left + (frame.Width - dialog.Width) / 2, area.Left, Math.Max(area.Left, area.Right - dialog.Width)),
@@ -538,7 +538,10 @@ namespace DrSounds.WFC
         public void FillMenu(ToolStripItemCollection items)
         {
             foreach (ToolStripItem item in items.Cast<ToolStripItem>().ToArray())
+            {
+                items.Remove(item);
                 item.Dispose();
+            }
             foreach (WFCBarEntry entry in entries)
             {
                 ToolStripMenuItem item = new(entry.Title.Replace("&", "&&")) { Checked = entry.Band.Visible };
@@ -693,7 +696,7 @@ namespace DrSounds.WFC
             int end = 0;
             for (int i = 0; i < ctrl.Items.Count; i++)
             {
-                ToolStripItem item = ctrl.Items[i];
+                ToolStripItem item = (ToolStripItem)ctrl.Items[i];
                 if (!WFCToolBarCtrl.IsOnToolBar(item))
                     continue;
                 Rectangle bounds = item.Bounds;
@@ -974,7 +977,7 @@ namespace DrSounds.WFC
         /// <summary>Moves a saved position into view, because its screen may no longer be connected.</summary>
         private static Point KeepOnScreen(Point location)
         {
-            Rectangle area = Screen.FromPoint(location).WorkingArea;
+            Rectangle area = Screen.FromPoint(location)!.WorkingArea;
             if (area.IntersectsWith(new Rectangle(location.X + 40, location.Y, 40, 20)))
                 return location;
             return new Point(Math.Clamp(location.X, area.Left, Math.Max(area.Left, area.Right - 60)),
