@@ -49,4 +49,13 @@
     <ProjectReference Include="..\WFC.Example\WFC.Example.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Built with this project and loaded from the Plugins folder, but not referred to. -->
+    <ProjectReference Include="..\WFC.Example.Plugin\WFC.Example.Plugin.csproj" ReferenceOutputAssembly="false" OutputItemType="WfcPlugin" />
+  </ItemGroup>
+
+  <Target Name="CopyWfcPlugins" AfterTargets="Build">
+    <Copy SourceFiles="@(WfcPlugin)" DestinationFolder="$(OutDir)Plugins" SkipUnchangedFiles="true" />
+  </Target>
+
 </Project>

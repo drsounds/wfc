@@ -45,6 +45,11 @@ namespace DrSounds.WFC
         ViewToolBar = WFCCommandId.ViewToolBar,
         /// <summary>Lists the toolbars in the submenu of a menu item. This command does not exist in MFC.</summary>
         ViewToolBars = WFCCommandId.ViewToolBars,
+        /// <summary>
+        /// Lets the user manage plugins and change preferences. This command does not exist in MFC. The frame adds it to a
+        /// <b>Tools</b> menu if the application uses plugins or aspects with preferences, and has no item for it.
+        /// </summary>
+        ToolsPreferences = WFCCommandId.ToolsPreferences,
         /// <summary>Shows or hides the status bar (<c>ID_VIEW_STATUS_BAR</c>).</summary>
         ViewStatusBar = WFCCommandId.ViewStatusBar,
         /// <summary>Opens another MDI window for the active document (<c>ID_WINDOW_NEW</c>).</summary>

@@ -141,6 +141,7 @@ Each step builds, and can be checked before the next one:
 | `m_pMainWnd->DragAcceptFiles()` | `DragAcceptFiles()` in the constructor of the frame |
 | `CRecentFileList` | Not in WFC. Call `OpenDocument` for the chosen file |
 | `GetDocument()` | `(MyDocument)Document` |
+| Extension DLLs (`AFX_EXTENSION_MODULE`) that add templates or commands | `WFCPlugin`, loaded with `Plugins.LoadPlugins()`; newer than 0.2.13. Do not add plugins to an application that has none |
 | `CScrollView` | `WFCScrollView`, with `SetScrollSizes` in pixels, `GetScrollPosition`, `ScrollToPosition`, and `OnDraw` in content coordinates. Use `ClientToContent` for mouse positions |
 | `CFormView` | `WFCFormView`, designed in the Windows Forms designer. `WFCFormView<TForm>` shows a `Form` |
 | `CEditView`, `CRichEditView`, `CListView`, `CTreeView` | A `WFCView` with a docked `TextBox`, `RichTextBox`, `ListView`, or `TreeView` |
@@ -751,7 +752,7 @@ large parts of `WFCFrame`.
 | No ribbon | Use a `MenuStrip` and toolbars |
 | Visual managers draw menus, toolbars, the status bar, and panes, but not document tabs or controls in views. There is none for Office XP or Visual Studio 2008 | Use the closest one, or derive from `WFCVisualManager` |
 | Panes dock one after another at a side, not in nested rows and columns, and have no docking markers or tabbed documents | Dock them with `DockPaneAfter` and `AttachPane` |
-| `ProfileDirectory` stores toolbars only | Use the registry or your own file for settings |
+| `ProfileDirectory` stores toolbars, and the `Preferences` of `WFCAspect` classes, which are newer than 0.2.13 | Use the registry or your own file for other settings |
 | `CLinearTransitionFromSpeed`, `CParabolicTransitionFromAcceleration`, and `CSmoothStopTransition` start and end like MFC between two keyframes, but are not identical in the middle | Give the transition its own duration if it matters |
 | A new animation cannot wait for or be refused by a running one (`OnHasPriority...` that returns `FALSE`, `SetLongestAcceptableDelay`) | Check `IsAnimationInProgress`, or start it from `OnStoryboardStatusChanged` |
 | No `CAnimateCtrl` for AVI files | Use a `PictureBox` with an animated GIF |

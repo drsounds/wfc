@@ -178,6 +178,31 @@ namespace DrSounds.WFC
             }
         }
 
+        /// <summary>Removes a pane, and remembers its layout in case the application adds it again.</summary>
+        public void Forget(WFCDockablePane pane)
+        {
+            if (pane.Manager != this)
+                return;
+            if (defaults is not null && pane.Group is { } group)
+            {
+                saved ??= new WFCDockState();
+                saved.PaneGroups ??= new();
+                foreach (WFCPaneGroupState state in saved.PaneGroups)
+                    state.Panes?.RemoveAll(entry => entry.Name == pane.StateName);
+                saved.PaneGroups.RemoveAll(state => state.Panes is null or { Count: 0 });
+                saved.PaneGroups.Add(Capture(group, [pane]));
+                foreach (WFCPaneGroupState state in defaults.PaneGroups!)
+                    state.Panes.RemoveAll(entry => entry.Name == pane.StateName);
+                defaults.PaneGroups.RemoveAll(state => state.Panes.Count == 0);
+            }
+            WFCPaneGroup? previous = pane.Group;
+            Detach(pane);
+            if (previous is { Panes.Count: > 0 })
+                Changed(previous);
+            panes.Remove(pane);
+            pane.Manager = null;
+        }
+
         public void SetAutoHide(WFCPaneGroup group, bool autoHide)
         {
             if (group.PaneSite is not { } site || group.AutoHide == autoHide)

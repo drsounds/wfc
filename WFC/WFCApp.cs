@@ -3,7 +3,7 @@
 namespace DrSounds.WFC
 {
     /// <summary>Registers document templates and starts the application's frame.</summary>
-    public abstract class WFCApp : IWFCCommandTarget
+    public abstract partial class WFCApp : IWFCCommandTarget
     {
         private readonly List<WFCDocTemplate> docTemplates = new();
         private WFCCommandLineInfo? startupCommand;
@@ -207,6 +207,7 @@ namespace DrSounds.WFC
 
         internal void OnFrameClosed(WFCFrame frame)
         {
+            DetachFrame(frame);
             if (MainFrame != frame)
                 return;
             shellOpenStop?.Cancel();
@@ -260,10 +261,14 @@ namespace DrSounds.WFC
         /// </summary>
         protected WFCCommandMap CommandMap { get; } = new();
 
-        /// <summary>Offers a command to the application, after the view, the document, and the frame.</summary>
+        /// <summary>
+        /// Offers a command to the application, after the view, the document, and the frame, and then to its aspects in the
+        /// order they were registered.
+        /// </summary>
         /// <param name="message">The command, or a question about it.</param>
         /// <returns>Whether the message was handled, which ends the route.</returns>
-        public virtual bool OnCmdMsg(WFCCommandMessage message) => CommandMap.Dispatch(message);
+        public virtual bool OnCmdMsg(WFCCommandMessage message) =>
+            CommandMap.Dispatch(message) || AllAspects.ToArray().Any(aspect => aspect.OnCmdMsg(message));
 
         /// <summary>Creates the main frame. Override this to use a frame with its own toolbars.</summary>
         /// <returns>A new frame whose <see cref="WFCFrame.App"/> is this application.</returns>

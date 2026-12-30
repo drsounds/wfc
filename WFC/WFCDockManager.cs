@@ -171,6 +171,21 @@ namespace DrSounds.WFC
             toolBar.DockManager = null;
         }
 
+        /// <summary>Removes a toolbar, and remembers its layout in case the application adds it again.</summary>
+        public void Forget(WFCToolBar toolBar)
+        {
+            if (Find(toolBar) is not { } entry)
+                return;
+            if (defaultState is not null)
+            {
+                savedState ??= new WFCDockState { PaneGroups = new() };
+                savedState.Bars.RemoveAll(bar => bar.Name == entry.Name);
+                savedState.Bars.Add(Capture(entry));
+            }
+            Remove(toolBar);
+            BarsChanged?.Invoke(this, EventArgs.Empty);
+        }
+
         public void Float(WFCToolBar toolBar, Point location)
         {
             WFCBarEntry entry = GetOrAdd(toolBar);

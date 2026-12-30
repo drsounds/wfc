@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A plugin only refers to WFC, not to the application. The example loads it from its Plugins folder. -->
+  <PropertyGroup>
+    <TargetFrameworks>net10.0-windows;net10.0</TargetFrameworks>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
+  <!-- macOS and Linux -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <Using Include="Majorsilence.Forms" />
+    <Using Include="Majorsilence.Forms.Drawing" />
+    <Using Include="System.Drawing" />
+    <Using Include="System.Drawing.SystemColors" Alias="SystemColors" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The application already has WFC, so it is not copied next to the plugin. -->
+    <ProjectReference Include="..\WFC\WFC.csproj" Private="false" />
+  </ItemGroup>
+
+</Project>

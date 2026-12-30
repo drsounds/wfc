@@ -31,6 +31,9 @@ namespace DrSounds.WFC.Example
                 FileExtension = ".animation"
             });
 
+            // Loads the plugins in the Plugins folder. The user manages them in Tools > Preferences.
+            Plugins.LoadPlugins();
+
             // Opens the file on the command line, or creates a document.
             EnableShellOpen();
             WFCCommandLineInfo commandLine = new();

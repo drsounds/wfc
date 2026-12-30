@@ -182,6 +182,7 @@ namespace DrSounds.WFC
                         dockManager.Show(mainToolBar.ToolBar!, !mainToolBar.Band.Visible);
                     break;
                 case WFCCommandId.ViewToolBars: break;
+                case WFCCommandId.ToolsPreferences: ShowPreferencesDialog(); break;
                 case WFCCommandId.ViewStatusBar:
                     if (StatusBar is { } statusBar)
                         statusBar.Visible = !statusBar.VisibleRequested;
@@ -202,6 +203,7 @@ namespace DrSounds.WFC
         {
             WFCCommandId.FileNew or WFCCommandId.FileOpen or WFCCommandId.FilePrintSetup or WFCCommandId.AppExit
                 or WFCCommandId.ViewToolBars => true,
+            WFCCommandId.ToolsPreferences => App?.HasPreferences == true,
             WFCCommandId.ViewToolBar => MainToolBar is not null,
             WFCCommandId.ViewStatusBar => StatusBar is not null,
             WFCCommandId.IndicatorCaps => Control.IsKeyLocked(Keys.CapsLock),
