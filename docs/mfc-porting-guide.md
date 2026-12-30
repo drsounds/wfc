@@ -118,6 +118,11 @@ Each step builds, and can be checked before the next one:
 | `CView::OnUpdate` | `OnUpdate(document, hint)` |
 | `CView::OnDraw(CDC*)` | A `Draw(Graphics)` method called from both `OnPaint` and `PrintPage` |
 | `OnPreparePrinting`, `OnPrint` | `CanPrint`, `CreatePrintDocument` |
+| `CWinApp::OpenDocumentFile` | `WFCFrame.OpenDocument(path)`, which also activates a file that is already open |
+| `CDocTemplate::OpenDocumentFile(NULL)`, `OnFileNew` | `WFCFrame.NewDocument(template)` |
+| `CDocument::OnCloseDocument`, `SaveModified` | `WFCFrame.CloseDocument(document)` |
+| `CFrameWnd::GetActiveView`, `GetActiveDocument` | The same methods of `WFCFrame` |
+| `CCommandLineInfo`, `ProcessShellCommand`, `CRecentFileList`, `OnDropFiles` | Call `OpenDocument` or `NewDocument`; see [Files at startup](#files-at-startup) |
 | `GetDocument()` | `(MyDocument)Document` |
 | `CScrollView::SetScrollSizes` | `AutoScroll` and `AutoScrollMinSize`; translate by `AutoScrollPosition` |
 | `CFormView` | A `WFCView` with controls |
@@ -594,6 +599,29 @@ internal static class Program
 }
 ```
 
+### Files at startup
+
+MFC opens the file on the command line, or an empty document. WFC starts without
+a document, so do this in the frame. Recent files and dropped files call
+`OpenDocument` in the same way.
+
+```csharp
+using DrSounds.WFC;
+
+public class ScribbleStartupFrame(bool useMdi) : ScribbleFrame(useMdi)
+{
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        string[] files = Environment.GetCommandLineArgs()[1..];
+        foreach (string file in files)
+            OpenDocument(file);
+        if (files.Length == 0)
+            NewDocument(App.DocTemplates[0]);
+    }
+}
+```
+
 ## Files of the old application
 
 `WFCArchive` is **not** compatible with `CArchive`: strings and counts are
@@ -858,15 +886,15 @@ The same template works for text, XML, and other formats that do not use
 
 ## Where WFC does less than MFC
 
-This describes version 0.2.0. Check the source before you work around something,
+This describes the version that this guide belongs to. `NewDocument`,
+`OpenDocument`, `CloseDocument`, and the question about unsaved changes with
+tabs are newer than package version 0.2.0. Check the source before you work around something,
 because it may have been added since. If the application needs a feature that is
 missing here, tell the user, and suggest adding it to WFC instead of copying
 large parts of `WFCFrame`.
 
 | Missing or different | What to do |
 | --- | --- |
-| With tabs (`UseMdi = false`), closing the frame does **not** ask to save changes, and a tab cannot be closed | Set `UseMdi = true` for applications that edit documents |
-| An application cannot open or create a document from code. This affects command-line files, recent files, files dropped on the window, and the empty document that an SDI application shows at startup | Report it; it needs a change in WFC |
 | **File > New** always shows the template dialog, also for one template | Report it if it matters |
 | A document gets one view. There is no **Window > New Window** | Use one `WFCView` with a `SplitContainer` for splitters |
 | The title of a new document is the title of the template, without a number | Set `Title` in the view's `OnLoad` if needed |

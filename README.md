@@ -186,9 +186,14 @@ to `.wfc` and must contain only letters and digits after the optional dot.
 Documents open in tabs by default. To use MFC-style MDI child windows instead,
 set `UseMdi = true` in `InitInstance` before returning. The Window menu lists
 open children and provides cascade, tile, and arrange-icons commands. Closing
-an MDI child or the frame prompts to save modified documents; cancelling keeps
+a document or the frame prompts to save modified documents; cancelling keeps
 the affected windows open. File, edit, and print commands act on the active
-child. The same template types work in both modes.
+document. The same template types work in both modes.
+
+To work with documents from code, such as files on the command line, call
+`NewDocument`, `OpenDocument`, and `CloseDocument` of the frame once it is
+shown. `OpenDocument` chooses the template by the file extension, and activates
+a file that is already open.
 
 ### 4. Add toolbars
 
