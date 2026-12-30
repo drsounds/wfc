@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing.Printing;
 using System.Text;
 
@@ -32,6 +33,13 @@ namespace DrSounds.WFC.Example
         {
             if (ReferenceEquals(Document, document))
                 RefreshContent();
+        }
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool WordWrap
+        {
+            get => textBox.WordWrap;
+            set => textBox.WordWrap = value;
         }
 
         public override bool CanUndo => textBox.CanUndo;

@@ -34,8 +34,12 @@
             if (!InitInstance())
                 return false;
 
-            Application.Run(new WFCFrame(UseMdi) { App = this });
+            Application.Run(CreateFrame());
             return true;
         }
+
+        /// <summary>Creates the main frame. Override this to use a frame with its own toolbars.</summary>
+        /// <returns>A new frame whose <see cref="WFCFrame.App"/> is this application.</returns>
+        protected virtual WFCFrame CreateFrame() => new(UseMdi) { App = this };
     }
 }
