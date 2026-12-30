@@ -1,5 +1,3 @@
-# WFC
-
 WFC is a Windows Forms document/view library inspired by MFC. It provides
 document templates, tabbed or MDI frames, binary serialization, and notifications
 between views of a document.
