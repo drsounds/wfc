@@ -35,7 +35,8 @@ WFC brings this to modern .NET. You write a document and a view, and get:
   shortcuts up to date;
 - toolbars that users can dock, float, and customize.
 
-You do not need to know MFC. Start with [the guide below](#1-define-a-document).
+You do not need to know MFC. Start with the
+[tutorial](#tutorial-create-a-text-document).
 
 ### Porting MFC applications
 
