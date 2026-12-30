@@ -39,6 +39,9 @@ namespace DrSounds.WFC
 
         protected override bool ShowWithoutActivation => true;
 
+        /// <summary>Starts to drag the window by an empty part of its toolbar.</summary>
+        public void StartDrag(Point screenPoint) => captionPressed(band, screenPoint);
+
         /// <summary>Shows or hides the window once its owner is visible.</summary>
         public void ShowBar(bool show)
         {

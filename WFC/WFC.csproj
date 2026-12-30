@@ -7,7 +7,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <PackageId>DrSounds.WFC</PackageId>
-    <Version>0.2.10</Version>
+    <Version>0.2.11</Version>
     <Authors>drsounds</Authors>
     <Description>A Windows Forms document/view library inspired by MFC.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

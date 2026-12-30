@@ -154,7 +154,7 @@ namespace DrSounds.WFC.Tests
             // There is no dialog to choose the only type.
             Assert.IsTrue(frame.ExecuteCommand(WFCCommand.FileNew));
             Assert.AreEqual("Note1", frame.GetActiveDocument()!.Title);
-            Assert.AreEqual("file", frame.OpenDocument(CreateFile("file.note"))!.Title);
+            Assert.AreEqual("file.note", frame.OpenDocument(CreateFile("file.note"))!.Title);
             Assert.AreEqual("Note2", frame.NewDocument(template)!.Title);
             if (mode == WFCDocumentMode.Mdi)
                 Assert.AreSame(template.Icon, frame.ActiveMdiChild!.Icon);
@@ -210,7 +210,7 @@ namespace DrSounds.WFC.Tests
             Assert.IsTrue(app.ProcessShellCommand(info));
             using FeatureFrame frame = Show(mode);
             Assert.AreSame(frame, app.MainFrame);
-            Assert.AreEqual("start - WFC", frame.Text);
+            Assert.AreEqual("start.note - WFC", frame.Text);
             frame.Close();
             Assert.IsNull(app.MainFrame);
         }
@@ -236,7 +236,7 @@ namespace DrSounds.WFC.Tests
             using FeatureFrame frame = Show(WFCDocumentMode.Mdi);
             // The pipe opens on another thread.
             WaitFor(() => !new App().ProcessShellCommand(info));
-            WaitFor(() => frame.GetActiveDocument()?.Title == "shell");
+            WaitFor(() => frame.GetActiveDocument()?.Title == "shell.note");
             Assert.IsFalse(new App().ProcessShellCommand(info), "It can open several files.");
             frame.Close();
             WaitFor(() => new App().ProcessShellCommand(info));
@@ -253,7 +253,7 @@ namespace DrSounds.WFC.Tests
             Assert.IsTrue(frame.AllowDrop);
             Assert.AreEqual(DragDropEffects.Copy, frame.Drop(files));
             Application.DoEvents();
-            CollectionAssert.AreEqual(new[] { "a", "b" }, frame.MdiChildren.Select(child => child.Text).ToArray());
+            CollectionAssert.AreEqual(new[] { "a.note", "b.note" }, frame.MdiChildren.Select(child => child.Text).ToArray());
         }
 
         [TestMethod]
@@ -444,6 +444,190 @@ namespace DrSounds.WFC.Tests
             Assert.IsTrue(frame.RemoveAccelerator(Keys.F9));
             Assert.IsFalse(frame.PressShortcut(Keys.F9));
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => frame.AddAccelerator(Keys.Control, TestCommand.First));
+        }
+
+        [TestMethod]
+        [DataRow(WFCDocumentMode.Mdi)]
+        [DataRow(WFCDocumentMode.Tabbed)]
+        public void TitleBarHasTheOrderOfMfc(WFCDocumentMode mode)
+        {
+            WFCDocTemplate template = AddTemplate();
+            using FeatureFrame frame = Show(mode, frame => frame.PrefixTitle = false);
+            frame.Text = "App";
+            Assert.AreEqual("App", frame.Text);
+            frame.NewDocument(template);
+            Assert.AreEqual("App - Note1", frame.Text);
+            frame.AddToTitle = false;
+            Assert.AreEqual("App", frame.Text);
+            frame.AddToTitle = true;
+            frame.PrefixTitle = true;
+            Assert.AreEqual("Note1 - App", frame.Text);
+            if (mode != WFCDocumentMode.Mdi)
+                return;
+
+            // Windows adds the title of a maximized window.
+            frame.ActiveMdiChild!.WindowState = FormWindowState.Maximized;
+            Assert.AreEqual("App - [Note1]", frame.Text);
+            frame.GetActiveDocument()!.SetModified();
+            Assert.AreEqual("App - [Note1*]", frame.Text);
+            frame.GetActiveDocument()!.SetModified(false);
+            frame.NewDocument(template);
+            Assert.AreEqual("App - [Note2]", frame.Text);
+            frame.ActiveMdiChild!.WindowState = FormWindowState.Normal;
+            Assert.AreEqual("Note2 - App", frame.Text);
+        }
+
+        [TestMethod]
+        public void MdiWindowsHaveTheDefaultSizeOfWindows()
+        {
+            WFCDocTemplate template = AddTemplate();
+            using FeatureFrame frame = Show(WFCDocumentMode.Mdi, frame => frame.ClientSize = new Size(900, 600));
+            frame.NewDocument(template);
+            Size area = frame.Controls.OfType<MdiClient>().Single().ClientSize;
+            Form child = frame.ActiveMdiChild!;
+            // Windows chooses the size, which is most of the area. A form of Windows Forms has 300 by 300 pixels.
+            Assert.IsTrue(child.Width > area.Width / 2 && child.Width < area.Width, $"{child.Size} in {area}");
+            Assert.IsTrue(child.Height > area.Height / 3 && child.Height < area.Height, $"{child.Size} in {area}");
+            Assert.AreEqual(child.ClientSize, frame.GetActiveView()!.Size);
+        }
+
+        [TestMethod]
+        public void ViewToolBarTogglesTheMainToolBar()
+        {
+            AddTemplate();
+            WFCToolBar own = new() { Name = "Own", Title = "Own" };
+            own.SetButtons(TestCommand.First);
+            using FeatureFrame frame = Show(WFCDocumentMode.Tabbed, frame => frame.DockControlBar(own));
+            ToolStripMenuItem menu = new("Test");
+            ToolStripMenuItem item = frame.AddMenuCommand(menu, WFCCommand.ViewToolBar, "Toolbar");
+            ToolStripMenuItem list = frame.AddMenuCommand(menu, WFCCommand.ViewToolBars, "Toolbars");
+            frame.MainMenuStrip!.Items.Add(menu);
+            AssertChecked(true);
+            Assert.AreEqual(0, item.DropDownItems.Count);
+            Assert.AreNotEqual(0, list.DropDownItems.Count);
+            item.PerformClick();
+            Assert.IsFalse(frame.StandardToolBar.ToolBarCtrl.Visible);
+            Assert.IsTrue(own.ToolBarCtrl.Visible);
+            AssertChecked(false);
+            item.PerformClick();
+            Assert.IsTrue(frame.StandardToolBar.ToolBarCtrl.Visible);
+
+            frame.UseStandardBars = false;
+            frame.ExecuteCommand(WFCCommand.ViewToolBar);
+            Assert.IsFalse(own.ToolBarCtrl.Visible);
+
+            void AssertChecked(bool expected)
+            {
+                menu.ShowDropDown();
+                Assert.IsTrue(item.Enabled);
+                Assert.AreEqual(expected, item.Checked);
+                menu.HideDropDown();
+            }
+        }
+
+        [TestMethod]
+        [DataRow(WFCToolBarButtonStyle.Button)]
+        [DataRow(WFCToolBarButtonStyle.DropDown)]
+        public void DisabledImagesHaveNoWhiteSquares(WFCToolBarButtonStyle style)
+        {
+            using Bitmap image = new(16, 16);
+            using (Graphics graphics = Graphics.FromImage(image))
+            {
+                graphics.Clear(Color.White);
+                graphics.FillRectangle(Brushes.Black, 0, 0, 8, 16);
+            }
+            using WFCToolBarCtrl toolBar = new() { Dock = DockStyle.None, AutoSize = false, Size = new Size(100, 30) };
+            toolBar.AddButtons(new WFCToolBarButton { CommandId = 1, Image = image, Style = style });
+            using Bitmap empty = Draw(toolBar, item => item.Available = false);
+            using Bitmap disabled = Draw(toolBar, item => (item.Available, item.Enabled) = (true, false));
+            using Bitmap enabled = Draw(toolBar, item => item.Enabled = true);
+            Point center = new(toolBar.Items[0].Bounds.X + 2 + 8, toolBar.Items[0].Bounds.Y + toolBar.Items[0].Height / 2);
+            (int left, int right) = (center.X - 4, center.X + 4);
+            Assert.AreEqual(empty.GetPixel(right, center.Y), disabled.GetPixel(right, center.Y), "White is invisible.");
+            Assert.AreEqual(Color.White.ToArgb(), enabled.GetPixel(right, center.Y).ToArgb());
+            Assert.IsTrue(disabled.GetPixel(left, center.Y).GetBrightness() < empty.GetPixel(left, center.Y).GetBrightness() - 0.2,
+                "Black is visible.");
+            Assert.AreEqual(Color.Black.ToArgb(), enabled.GetPixel(left, center.Y).ToArgb());
+            Assert.AreSame(image, toolBar.Items[0].Image);
+        }
+
+        private static Bitmap Draw(WFCToolBarCtrl toolBar, Action<ToolStripItem>? change = null)
+        {
+            change?.Invoke(toolBar.Items[0]);
+            toolBar.PerformLayout();
+            Bitmap bitmap = new(toolBar.Width, toolBar.Height);
+            toolBar.DrawToBitmap(bitmap, new Rectangle(Point.Empty, toolBar.Size));
+            return bitmap;
+        }
+
+        [TestMethod]
+        public void SeparatorsCanBeGaps()
+        {
+            using WFCToolBarCtrl toolBar = new() { Dock = DockStyle.None, AutoSize = false, Size = new Size(100, 30) };
+            toolBar.AddButtons(new WFCToolBarButton { CommandId = 1, Text = "A" }, WFCToolBarButton.Separator());
+            Assert.IsTrue(HasLine());
+            toolBar.Flat = false;
+            Assert.IsFalse(HasLine());
+
+            bool HasLine()
+            {
+                using Bitmap bitmap = Draw(toolBar);
+                Rectangle bounds = toolBar.Items[1].Bounds;
+                int y = bounds.Y + bounds.Height / 2;
+                return Enumerable.Range(bounds.X, bounds.Width).Select(x => bitmap.GetPixel(x, y)).Distinct().Count() > 1;
+            }
+        }
+
+        [DllImport("user32.dll", EntryPoint = "SendMessageW")]
+        private static extern nint SendMessage(nint window, int message, nint wParam, nint lParam);
+
+        [TestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void ToolBarIsDraggedByItsEmptyParts(bool gripper)
+        {
+            const int WM_MOUSEMOVE = 0x200;
+            const int WM_LBUTTONDOWN = 0x201;
+            const int WM_LBUTTONUP = 0x202;
+            AddTemplate();
+            WFCToolBar toolBar = new() { Name = "Test", Title = "Test" };
+            toolBar.SetButtons(TestCommand.First, null, TestCommand.Second);
+            WFCReBarBand band = null!;
+            using FeatureFrame frame = Show(WFCDocumentMode.Tabbed, frame =>
+            {
+                band = frame.DockControlBar(toolBar);
+                band.ShowGripper = gripper;
+            });
+            Point original = Cursor.Position;
+            try
+            {
+                Drag(0);
+                Assert.IsFalse(band.IsFloating, "A button does not drag the toolbar.");
+                frame.GetReBar(DockStyle.Top).Locked = true;
+                Drag(1);
+                Assert.IsFalse(band.IsFloating, "The toolbars are locked.");
+                frame.GetReBar(DockStyle.Top).Locked = false;
+                Drag(1);
+                Assert.IsTrue(band.IsFloating);
+            }
+            finally
+            {
+                Cursor.Position = original;
+            }
+
+            void Drag(int index)
+            {
+                WFCToolBarCtrl ctrl = toolBar.ToolBarCtrl;
+                Rectangle bounds = ctrl.GetItemRect(index);
+                Point start = new(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2);
+                Cursor.Position = ctrl.PointToScreen(start);
+                SendMessage(ctrl.Handle, WM_LBUTTONDOWN, 1, start.Y << 16 | start.X);
+                Cursor.Position = frame.PointToScreen(new Point(300, 300));
+                PostMessage(frame.Handle, WM_MOUSEMOVE, 1, 0);
+                Application.DoEvents();
+                PostMessage(frame.Handle, WM_LBUTTONUP, 0, 0);
+                Application.DoEvents();
+            }
         }
 
         [DllImport("user32.dll")]

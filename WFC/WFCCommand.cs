@@ -38,7 +38,12 @@ namespace DrSounds.WFC
         EditUndo = WFCCommandId.EditUndo,
         /// <summary>Redoes the last undone change (<c>ID_EDIT_REDO</c>).</summary>
         EditRedo = WFCCommandId.EditRedo,
-        /// <summary>Lists the toolbars in the submenu of a menu item (<c>ID_VIEW_TOOLBAR</c>).</summary>
+        /// <summary>
+        /// Shows or hides the main toolbar (<c>ID_VIEW_TOOLBAR</c>). This is the Standard toolbar of the frame, or the first
+        /// one that the application has docked if <see cref="WFCFrame.UseStandardBars"/> is false.
+        /// </summary>
+        ViewToolBar = WFCCommandId.ViewToolBar,
+        /// <summary>Lists the toolbars in the submenu of a menu item. This command does not exist in MFC.</summary>
         ViewToolBars = WFCCommandId.ViewToolBars,
         /// <summary>Shows or hides the status bar (<c>ID_VIEW_STATUS_BAR</c>).</summary>
         ViewStatusBar = WFCCommandId.ViewStatusBar,

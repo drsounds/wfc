@@ -29,6 +29,18 @@ namespace DrSounds.WFC
         }
 
         /// <summary>
+        /// Gets or sets how <see cref="WFCArchive"/> encodes the files of this type. Choose the format of the MFC application
+        /// to open and save its files. The default is WFC's own format.
+        /// </summary>
+        public WFCArchiveFormat ArchiveFormat { get; set; }
+
+        /// <summary>
+        /// Gets or sets the code page of strings in <see cref="WFCArchiveFormat.MfcAnsi"/> files. The default is zero, for
+        /// the ANSI code page of Windows, which MFC uses.
+        /// </summary>
+        public int AnsiCodePage { get; set; }
+
+        /// <summary>
         /// Gets or sets the identifier of the file type in the Windows registry (<c>regFileTypeId</c> in the document string
         /// of MFC). The default consists of the names of the application and of the document type.
         /// </summary>
@@ -73,6 +85,14 @@ namespace DrSounds.WFC
             ArgumentNullException.ThrowIfNull(document);
             document.Title = SupportsMultipleDocuments ? $"{Title}{++untitledCount}" : Title;
         }
+
+        /// <summary>Gets the title of a document from its path, like <c>AfxGetFileTitle</c>.</summary>
+        /// <param name="filePath">The path of the document.</param>
+        /// <returns>
+        /// The name of the file as Windows Explorer shows it. The base implementation therefore only includes the extension
+        /// if the user has not hidden it.
+        /// </returns>
+        protected virtual string GetFileTitle(string filePath) => WFCShellFileTypes.GetDisplayName(filePath);
 
         /// <summary>Creates a new document.</summary>
         /// <returns>The created document.</returns>
@@ -138,11 +158,11 @@ namespace DrSounds.WFC
             ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
             D document = (D)CreateDocument();
             using FileStream stream = File.OpenRead(filePath);
-            using (WFCArchive archive = new(stream, WFCArchiveMode.Loading))
+            using (WFCArchive archive = new(stream, WFCArchiveMode.Loading, ArchiveFormat, AnsiCodePage))
                 document.Serialize(archive);
 
             document.FilePath = Path.GetFullPath(filePath);
-            document.Title = Path.GetFileNameWithoutExtension(filePath);
+            document.Title = GetFileTitle(document.FilePath);
             document.SetModified(false);
             return document;
         }
@@ -155,12 +175,15 @@ namespace DrSounds.WFC
                 throw new ArgumentException($"The document must be of type {typeof(D).FullName}.", nameof(document));
 
             string fullPath = Path.GetFullPath(filePath);
-            using FileStream stream = File.Create(fullPath);
-            using (WFCArchive archive = new(stream, WFCArchiveMode.Storing))
+            // As in MFC, an error in Serialize does not damage the existing file.
+            using MemoryStream buffer = new();
+            using (WFCArchive archive = new(buffer, WFCArchiveMode.Storing, ArchiveFormat, AnsiCodePage))
                 typedDocument.Serialize(archive);
+            using (FileStream stream = File.Create(fullPath))
+                buffer.WriteTo(stream);
 
             typedDocument.FilePath = fullPath;
-            typedDocument.Title = Path.GetFileNameWithoutExtension(fullPath);
+            typedDocument.Title = GetFileTitle(fullPath);
             typedDocument.SetModified(false);
         }
     }

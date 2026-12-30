@@ -22,6 +22,8 @@ namespace DrSounds.WFC
         private WFCDocumentMode documentMode;
         private bool useStandardBars = true;
         private bool acceptFiles;
+        private bool prefixTitle = true;
+        private bool addToTitle = true;
         private string title = "WFC";
 
         /// <summary>Gets or sets the application that supplies document templates.</summary>
@@ -180,6 +182,40 @@ namespace DrSounds.WFC
             set
             {
                 title = value ?? string.Empty;
+                UpdateWindowTitle();
+            }
+        }
+
+        /// <summary>
+        /// Gets or sets whether the title bar shows the document before the application, like the MFC
+        /// <c>FWS_PREFIXTITLE</c> style. Set this to <see langword="false"/> for "Application - Document".
+        /// </summary>
+        [Category("WFC")]
+        [Description("Whether the title bar shows the title of the document before that of the application.")]
+        [DefaultValue(true)]
+        public bool PrefixTitle
+        {
+            get => prefixTitle;
+            set
+            {
+                prefixTitle = value;
+                UpdateWindowTitle();
+            }
+        }
+
+        /// <summary>
+        /// Gets or sets whether the title bar shows the title of the active document, like the MFC <c>FWS_ADDTOTITLE</c>
+        /// style. Windows always adds the title of a maximized MDI window.
+        /// </summary>
+        [Category("WFC")]
+        [Description("Whether the title bar shows the title of the active document.")]
+        [DefaultValue(true)]
+        public bool AddToTitle
+        {
+            get => addToTitle;
+            set
+            {
+                addToTitle = value;
                 UpdateWindowTitle();
             }
         }
@@ -680,8 +716,24 @@ namespace DrSounds.WFC
                 provider.Connect(this);
             if (IsMdiContainer)
             {
-                Form child = new() { Text = document.Title, Tag = document, Icon = template.Icon, MdiParent = this };
+                Form child = new()
+                {
+                    Text = document.Title,
+                    Tag = document,
+                    Icon = template.Icon,
+                    // As in MFC, Windows sizes the window in proportion to the frame.
+                    StartPosition = FormStartPosition.WindowsDefaultBounds,
+                    MdiParent = this
+                };
                 child.Controls.Add(view);
+                FormWindowState state = child.WindowState;
+                child.SizeChanged += (_, _) =>
+                {
+                    if (state == child.WindowState)
+                        return;
+                    state = child.WindowState;
+                    UpdateWindowTitle();
+                };
                 child.FormClosing += MdiChild_FormClosing;
                 child.FormClosed += MdiChild_FormClosed;
                 child.Show();
@@ -771,7 +823,10 @@ namespace DrSounds.WFC
                 }
             }
             // Not Text, which sets the title of the application.
-            base.Text = ActiveDocumentHost is { } active ? $"{active.Text} - {title}" : title;
+            // Windows itself adds a maximized MDI window, as "Application - [Document]".
+            base.Text = !addToTitle || ActiveDocumentHost is not { } active
+                || active is Form { WindowState: FormWindowState.Maximized } ? title
+                : prefixTitle ? $"{active.Text} - {title}" : $"{title} - {active.Text}";
         }
 
         private void ShowError(Exception exception)

@@ -165,6 +165,7 @@ namespace DrSounds.WFC
             WFCCommandId.EditPaste => "Insert the contents of the clipboard\nPaste",
             WFCCommandId.EditUndo => "Undo the last action\nUndo",
             WFCCommandId.EditRedo => "Redo the last undone action\nRedo",
+            WFCCommandId.ViewToolBar => "Show or hide the toolbar\nToolbar",
             WFCCommandId.ViewToolBars => "Show, hide, or customize toolbars\nToolbars",
             WFCCommandId.ViewStatusBar => "Show or hide the status bar\nStatus Bar",
             WFCCommandId.WindowNew => "Open another window for the active document\nNew Window",

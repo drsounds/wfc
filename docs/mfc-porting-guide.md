@@ -71,7 +71,7 @@ namespace is `DrSounds.WFC`.
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="DrSounds.WFC" Version="0.2.10" />
+    <PackageReference Include="DrSounds.WFC" Version="0.2.11" />
   </ItemGroup>
 </Project>
 ```
@@ -80,7 +80,8 @@ Check for a newer version, or use a project reference to `WFC/WFC.csproj`.
 Command routing with `CommandMap`, `DocumentMode`, `WFCFormView`, `WFCScrollView`,
 `WFCDialog`, and designer support need version 0.2.9 or later. Version 0.2.10 adds
 the command line, file types, `WFCStatusBar`, `MenuFactory`, `AddAccelerator`,
-`NewWindow`, and Print Setup. To
+`NewWindow`, and Print Setup. Version 0.2.11 adds `ArchiveFormat`, `SerializeObject`,
+`PrefixTitle`, `Flat`, and `WFCCommand.ViewToolBar`. To
 compile on Linux or macOS, pass `-p:EnableWindowsTargeting=true`; the
 application itself only runs on Windows.
 
@@ -111,6 +112,7 @@ Each step builds, and can be checked before the next one:
 | `IDR_...` document string | `Title`, `Description`, `FileExtension`, and `Icon` of the template |
 | `CMDIFrameWnd`, `CFrameWnd` | A class derived from `WFCFrame`, returned from `WFCApp.CreateFrame` |
 | SDI application, with `CSingleDocTemplate` and `CFrameWnd` | `DocumentMode = WFCDocumentMode.Sdi` |
+| `FWS_PREFIXTITLE`, `FWS_ADDTOTITLE` | `PrefixTitle` and `AddToTitle` of the frame. Both are `true` by default, so set `PrefixTitle` to `false` if the MFC application shows its own name first |
 | `CWinApp::m_pMainWnd` | `WFCApp.MainFrame`, which is null in `InitInstance` |
 | `IDR_...` menu of a document template | `MenuFactory` of the template; the menu of the frame is `IDR_MAINFRAME`. See [Menus of document templates](#menus-of-document-templates) |
 | `CDocTemplate::SetDefaultTitle` | The same method. New documents are numbered, except in SDI mode |
@@ -120,7 +122,7 @@ Each step builds, and can be checked before the next one:
 | `CDocument::OnNewDocument` | The constructor, or the template's `DocumentFactory` |
 | `CDocument::DeleteContents` | Reset all fields when `Serialize` loads |
 | `SetModifiedFlag`, `IsModified` | `SetModified`, `IsModified` |
-| `GetPathName`, `GetTitle` | `FilePath` (read-only for applications), `Title` |
+| `GetPathName`, `GetTitle` | `FilePath` (read-only for applications), `Title`. As in MFC, the title of a file has its extension unless Windows Explorer hides it; override `GetFileTitle` of the template to change that |
 | `UpdateAllViews(sender, lHint, pHint)` | `UpdateAllViews(sender, hint)`; use a record or enum as the hint |
 | `CView` | `WFCView`, which is a `UserControl` |
 | `CView::OnInitialUpdate` | `OnInitialUpdate`; `Document` is already set. In `WFCView` itself it does not call `OnUpdate`, unlike in `WFCScrollView`, `WFCFormView`, and MFC |
@@ -164,10 +166,12 @@ Each step builds, and can be checked before the next one:
 | `MENU` resource | A `MenuStrip` in the designer of the frame, with the `CommandId` of a `WFCCommandProvider` and `UseStandardBars` off; or `AddMenuCommand` and `BindCommand` in code |
 | `ACCELERATORS` resource | The shortcut of `AddMenuCommand` for the key that the menu shows, and `AddAccelerator` for all others |
 | `TOOLBAR` resource | A `WFCToolBarCtrl` in the designer, or `WFCToolBar.LoadToolBar` with the bitmap strip |
+| `CBRS_GRIPPER`, `TBSTYLE_FLAT` | `ShowGripper` of the band that `DockControlBar` returns, and `Flat` of the `WFCToolBarCtrl`. Both are `true` by default |
 | `CStatusBar`, `SetIndicators`, `ID_INDICATOR_CAPS`, ... | `WFCStatusBar` with `SetIndicators(null, WFCCommand.IndicatorCaps, ...)`, added to `Controls` of the frame. Null is `ID_SEPARATOR` |
 | `ID_...` in a `STRINGTABLE`, `GetMessageString` | `SetMessageString(id, "Description\nTooltip")` of the frame, or override `GetMessageString`. `AFX_IDS_IDLEMESSAGE` is `IdleMessage` |
 | `SetMessageText` | The same method of `WFCFrame` |
 | `ID_VIEW_STATUS_BAR` | `WFCCommand.ViewStatusBar` |
+| `ID_VIEW_TOOLBAR` | `WFCCommand.ViewToolBar`. `WFCCommand.ViewToolBars` is a submenu with all toolbars instead |
 
 As in MFC, an item is disabled while nothing on the route handles its command,
 an update handler that only calls `SetCheck` leaves the item enabled, and a
@@ -307,8 +311,9 @@ for `ID_PEN_THICK`.
 
 ### Document
 
-`Serialize` runs for both loading and storing. `WFCArchive` has no operators and
-no collection support, so write a count and then the items.
+`Serialize` runs for both loading and storing. `WFCArchive` has no operators, but one
+method for both directions. This example uses the format of WFC. To keep the files of
+the MFC application, see [Files of the old application](#files-of-the-old-application).
 
 ```csharp
 using DrSounds.WFC;
@@ -335,37 +340,16 @@ public class ScribbleDocument : WFCDocument
 
         int penWidth = PenWidth;
         archive.Serialize(ref penWidth);
-        int strokeCount = Strokes.Count;
-        archive.Serialize(ref strokeCount);
-
         if (archive.IsLoading)
-        {
             PenWidth = penWidth;
-            Strokes.Clear();
-        }
-        for (int i = 0; i < strokeCount; i++)
-        {
-            Stroke stroke = archive.IsLoading ? new Stroke() : Strokes[i];
-            SerializeStroke(archive, stroke);
-            if (archive.IsLoading)
-                Strokes.Add(stroke);
-        }
-    }
 
-    private static void SerializeStroke(WFCArchive archive, Stroke stroke)
-    {
-        archive.Serialize(ref stroke.PenWidth);
-        int pointCount = stroke.Points.Count;
-        archive.Serialize(ref pointCount);
-        for (int i = 0; i < pointCount; i++)
+        archive.SerializeList(Strokes, (WFCArchive ar, ref Stroke stroke) =>
         {
-            Point point = archive.IsLoading ? default : stroke.Points[i];
-            int x = point.X, y = point.Y;
-            archive.Serialize(ref x);
-            archive.Serialize(ref y);
-            if (archive.IsLoading)
-                stroke.Points.Add(new Point(x, y));
-        }
+            if (ar.IsLoading)
+                stroke = new Stroke();
+            ar.Serialize(ref stroke.PenWidth);
+            ar.SerializeList(stroke.Points, (WFCArchive pointArchive, ref Point point) => pointArchive.Serialize(ref point));
+        });
     }
 }
 ```
@@ -616,269 +600,101 @@ keys from `AddAccelerator`, always work.
 
 ## Files of the old application
 
-`WFCArchive` is **not** compatible with `CArchive`: strings and counts are
-encoded differently, and it has no object tags. Ask the user which of these they
-need:
+By default, `WFCArchive` writes a format of its own, which is **not** that of
+`CArchive`. Set `ArchiveFormat` of the template to read and write the files of the MFC
+application. Ask the user which of these they need:
 
-- **New format only.** Use `WFCArchive` and a new file extension, so that old
-  files are not opened by mistake.
-- **Import.** Read old files with the reader below, and save in the new format.
-- **Same format.** Read and write the `CArchive` format. This is required if the
-  old and new applications share files.
+- **Same format.** Set `ArchiveFormat`. This is required if the old and new
+  applications share files.
+- **New format only.** Leave `ArchiveFormat` alone and use a new file extension, so that
+  old files are not opened by mistake.
+- **Import.** Open old files with one template and `ArchiveFormat`, and save them with
+  another.
 
-The `CArchive` format is little-endian:
-
-| Value | Bytes |
+| `ArchiveFormat` | The MFC application is built with |
 | --- | --- |
-| `int`, `long`, `DWORD`, `BOOL`, `COLORREF`, `float` | 4 |
-| `WORD`, `short`; `BYTE`, `char`, `bool`; `double`, `LONGLONG` | 2; 1; 8 |
-| `CPoint`, `CSize`; `CRect` | 8; 16, as left, top, right, bottom |
-| `CString`, MBCS build | Length, and then characters in the ANSI code page |
-| `CString`, Unicode build | `FF FE FF`, length, and then UTF-16 characters |
-| Length of a string | 1 byte; or `FF` and a `WORD`; or `FF FF FF` and a `DWORD` |
-| `WriteCount`, used by `CArray`, `CList`, `CObList`, ... | `WORD`; or `FF FF` and a `DWORD` |
-| `CObject*`, also in `CObList` and `CObArray` | A tag, for a new class also its schema and name, and then the object's data |
-| Objects that are embedded, and `m_member.Serialize(ar)` | Only the data |
+| `WFCArchiveFormat.MfcUnicode` | Unicode, the default of Visual Studio |
+| `WFCArchiveFormat.MfcAnsi` | MBCS or neither. Set `AnsiCodePage` too if the files come from Windows in another language |
+
+Then translate `Serialize` line by line:
+
+| `CArchive` | `WFCArchive` |
+| --- | --- |
+| `ar << m_n`, `ar >> m_n` | `ar.Serialize(ref n)`, with a variable that has the size of the C++ type. `long` is `int`, `DWORD` and `COLORREF` are `uint`, and `WORD` is `ushort` |
+| `BOOL` | `SerializeBool32`; the C++ type `bool` is `Serialize(ref bool)` |
+| `CString`, `CPoint`, `CSize`, `CRect` | `Serialize` with `string`, `Point`, `Size`, `Rectangle` |
+| `WriteCount`, `ReadCount` | `SerializeCount` |
+| `m_array.Serialize(ar)` of `CArray`, `CList`, `CStringArray`, `CObList`, ... | `SerializeList` |
+| `ar << pObject`, `ar >> pObject` | `SerializeObject` |
+| `IMPLEMENT_SERIAL(CStroke, CObject, 1)` | `WFCArchive.RegisterClass<Stroke>("CStroke", 1)` in `InitInstance`, with the name of the C++ class |
+| `VERSIONABLE_SCHEMA`, `GetObjectSchema` | The argument `versionable`, and `ObjectSchema` |
+| `ar.Read`, `ar.Write` | `SerializeBytes` |
+| `ar.GetFile()` | `BaseStream` |
+| Embedded objects, `m_member.Serialize(ar)` | A method that serializes the fields |
 
 `CArray<T>` writes the raw memory of its elements by default, including padding,
 unless the application specializes `SerializeElements`. The same applies to
 `ar.Write(&data, sizeof(data))`. Check the layout of the struct, its
-`#pragma pack`, and whether the old application was 32-bit or 64-bit.
+`#pragma pack`, and whether the old application was 32-bit or 64-bit. Read the padding
+with `SerializeBytes`.
 
-[TN002](https://learn.microsoft.com/cpp/mfc/tn002-persistent-object-data-format)
-documents the object tags. The encoding of strings and counts is an
-implementation detail of MFC, so test with real files before relying on it.
+How MFC stores `CMap`, `CTime`, and other types that are not in the table is in the
+source of MFC. Test with real files: open one, save it under another name without
+changes, and compare the bytes.
 
-```csharp
-using System.Text;
-
-/// <summary>Reads files that were written by an MFC CArchive.</summary>
-public sealed class MfcArchiveReader(Stream stream, int ansiCodePage = 1252)
-{
-    private readonly BinaryReader reader = new(stream);
-    private readonly Encoding ansi = GetAnsiEncoding(ansiCodePage);
-    // CArchive numbers classes and objects in one sequence, where zero is null.
-    private readonly List<object?> map = [null];
-
-    public byte ReadByte() => reader.ReadByte();
-    public ushort ReadWord() => reader.ReadUInt16();
-    public int ReadInt32() => reader.ReadInt32();
-    public uint ReadDWord() => reader.ReadUInt32();
-    public long ReadInt64() => reader.ReadInt64();
-    public float ReadSingle() => reader.ReadSingle();
-    public double ReadDouble() => reader.ReadDouble();
-    public bool ReadBool4() => reader.ReadInt32() != 0;
-
-    /// <summary>Reads a CString from an MBCS or Unicode build.</summary>
-    public string ReadCString()
-    {
-        bool unicode = false;
-        long length = reader.ReadByte();
-        if (length == 0xFF)
-        {
-            length = reader.ReadUInt16();
-            if (length == 0xFFFE)
-            {
-                unicode = true;
-                length = reader.ReadByte();
-                if (length == 0xFF)
-                    length = reader.ReadUInt16();
-            }
-            if (length == 0xFFFF)
-                length = reader.ReadUInt32();
-        }
-        byte[] bytes = ReadBytes(unicode ? length * 2 : length);
-        return (unicode ? Encoding.Unicode : ansi).GetString(bytes);
-    }
-
-    /// <summary>Reads a value written by CArchive::WriteCount.</summary>
-    public int ReadCount()
-    {
-        uint count = reader.ReadUInt16();
-        if (count == 0xFFFF)
-            count = reader.ReadUInt32();
-        return checked((int)count);
-    }
-
-    /// <summary>Reads a CObject pointer.</summary>
-    /// <param name="create">Creates an object for a C++ class name and schema.</param>
-    /// <param name="load">Loads the object, like its Serialize method.</param>
-    public T? ReadObject<T>(Func<string, int, T> create, Action<T> load) where T : class
-    {
-        ushort shortTag = reader.ReadUInt16();
-        uint tag = shortTag == 0x7FFF
-            ? reader.ReadUInt32()
-            : ((shortTag & 0x8000u) << 16) | (shortTag & 0x7FFFu);
-        if ((tag & 0x80000000) == 0)
-            return (T?)map[checked((int)tag)];
-
-        (string Name, int Schema) type;
-        if (shortTag == 0xFFFF)
-        {
-            int schema = reader.ReadUInt16();
-            type = (Encoding.ASCII.GetString(ReadBytes(reader.ReadUInt16())), schema);
-            map.Add(type);
-        }
-        else
-        {
-            type = ((string, int))map[(int)(tag & 0x7FFFFFFF)]!;
-        }
-
-        T value = create(type.Name, type.Schema);
-        // The object gets its number before its contents, which can refer to it.
-        map.Add(value);
-        load(value);
-        return value;
-    }
-
-    private byte[] ReadBytes(long count)
-    {
-        byte[] bytes = reader.ReadBytes(checked((int)count));
-        return bytes.Length == count ? bytes : throw new EndOfStreamException();
-    }
-
-    internal static Encoding GetAnsiEncoding(int codePage)
-    {
-        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-        return Encoding.GetEncoding(codePage);
-    }
-}
-
-/// <summary>Writes the simple values of the MFC CArchive format.</summary>
-public sealed class MfcArchiveWriter(Stream stream, bool unicode, int ansiCodePage = 1252)
-{
-    private readonly BinaryWriter writer = new(stream);
-    private readonly Encoding encoding = unicode ? Encoding.Unicode : MfcArchiveReader.GetAnsiEncoding(ansiCodePage);
-
-    // The overloads of BinaryWriter use the same encoding as CArchive for numbers.
-    public BinaryWriter Numbers => writer;
-
-    public void WriteBool4(bool value) => writer.Write(value ? 1 : 0);
-
-    public void WriteCString(string value)
-    {
-        byte[] bytes = encoding.GetBytes(value);
-        int length = unicode ? value.Length : bytes.Length;
-        if (unicode)
-        {
-            writer.Write((byte)0xFF);
-            writer.Write((ushort)0xFFFE);
-        }
-        if (length < 0xFF)
-            writer.Write((byte)length);
-        else
-        {
-            writer.Write((byte)0xFF);
-            if (length < 0xFFFE)
-                writer.Write((ushort)length);
-            else
-            {
-                writer.Write((ushort)0xFFFF);
-                writer.Write(length);
-            }
-        }
-        writer.Write(bytes);
-    }
-
-    public void WriteCount(int count)
-    {
-        if (count < 0xFFFF)
-            writer.Write((ushort)count);
-        else
-        {
-            writer.Write((ushort)0xFFFF);
-            writer.Write(count);
-        }
-    }
-}
-```
-
-A stroke list, which is a `CObList` of `CStroke` objects, is then read as follows.
+This is a document of an MFC application with a `CObList` of `CStroke` objects.
 `CStroke::Serialize` stores its pen width as a `WORD` and its points as a
 `CArray<CPoint, CPoint>`:
 
 ```csharp
-public static class ScribbleImport
-{
-    public static void LoadStrokes(MfcArchiveReader archive, List<Stroke> strokes)
-    {
-        strokes.Clear();
-        int count = archive.ReadCount();
-        for (int i = 0; i < count; i++)
-        {
-            Stroke? stroke = archive.ReadObject(CreateObject, value =>
-            {
-                value.PenWidth = archive.ReadWord();
-                int pointCount = archive.ReadCount();
-                for (int j = 0; j < pointCount; j++)
-                    value.Points.Add(new Point(archive.ReadInt32(), archive.ReadInt32()));
-            });
-            if (stroke is not null)
-                strokes.Add(stroke);
-        }
-    }
-
-    private static Stroke CreateObject(string className, int schema) => className == "CStroke"
-        ? new Stroke()
-        : throw new InvalidDataException($"Unexpected class {className}, schema {schema}.");
-}
-```
-
-### Connect the format to a template
-
-`WFCArchive` does not expose its stream, and applications cannot set
-`WFCDocument.FilePath`. To use another format for a document type, derive a
-template, let the base class do its bookkeeping, and make `Serialize` of the
-document do nothing:
-
-```csharp
 using DrSounds.WFC;
 
-public interface ICustomFormat
+public sealed class SerialStroke : IWFCSerializable
 {
-    void Load(Stream stream);
-    void Store(Stream stream);
+    public ushort PenWidth;
+    public List<Point> Points { get; } = new();
+
+    public void Serialize(WFCArchive archive)
+    {
+        archive.Serialize(ref PenWidth);
+        archive.SerializeList(Points, (WFCArchive ar, ref Point point) => ar.Serialize(ref point));
+    }
 }
 
-/// <summary>A template for documents whose Serialize method is empty.</summary>
-public class CustomFormatDocTemplate<D, V> : WFCMultiDocTemplate<D, V>
-    where D : WFCDocument, ICustomFormat
-    where V : WFCView
+public class SerialScribbleDocument : WFCDocument
 {
-    public override WFCDocument OpenDocument(string filePath)
+    public int PenWidth = 2;
+    public List<SerialStroke?> Strokes { get; } = new();
+
+    public override void Serialize(WFCArchive archive)
     {
-        D document = (D)base.OpenDocument(filePath);
-        using FileStream stream = File.OpenRead(filePath);
-        document.Load(stream);
-        document.SetModified(false);
-        return document;
+        archive.Serialize(ref PenWidth);
+        archive.SerializeList(Strokes, (WFCArchive ar, ref SerialStroke? stroke) => ar.SerializeObject(ref stroke));
     }
 
-    public override void SaveDocument(WFCDocument document, string filePath)
+    // Call this in InitInstance.
+    public static WFCDocTemplate CreateTemplate()
     {
-        // Finish storing before the base class truncates the file.
-        using MemoryStream buffer = new();
-        ((D)document).Store(buffer);
-        base.SaveDocument(document, filePath);
-        try
+        WFCArchive.RegisterClass<SerialStroke>("CStroke", 1);
+        return new WFCMultiDocTemplate<SerialScribbleDocument, WFCView>
         {
-            File.WriteAllBytes(filePath, buffer.ToArray());
-        }
-        catch
-        {
-            document.SetModified();
-            throw;
-        }
+            Icon = SystemIcons.Application,
+            Title = "Scribble",
+            Description = "A drawing",
+            FileExtension = ".scb",
+            ArchiveFormat = WFCArchiveFormat.MfcUnicode,
+            DocumentFactory = () => new SerialScribbleDocument { Title = "" }
+        };
     }
 }
 ```
 
-The same template works for text, XML, and other formats that do not use
-`CArchive`.
+For text, XML, and other formats that do not use `CArchive`, read or write
+`archive.BaseStream` in `Serialize`. Leave it open.
 
 ## Where WFC does less than MFC
 
-This describes version 0.2.10. Check the source before you work around something,
+This describes version 0.2.11. Check the source before you work around something,
 because it may have been added since. If the application needs a feature that is
 missing here, tell the user, and suggest adding it to WFC instead of copying
 large parts of `WFCFrame`.

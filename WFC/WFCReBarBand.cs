@@ -61,7 +61,11 @@ namespace DrSounds.WFC
             set => Set(ref startsRow, value);
         }
 
-        /// <summary>Gets or sets whether the band has a gripper to drag it with.</summary>
+        /// <summary>
+        /// Gets or sets whether the band has a gripper to drag it with, like <c>CBRS_GRIPPER</c>. The user can also drag a
+        /// toolbar by its empty parts and separators, with or without a gripper.
+        /// </summary>
+        /// <remarks>Use <see cref="WFCReBar.Locked"/> or <see cref="AllowedSides"/> to restrict moving.</remarks>
         public bool ShowGripper
         {
             get => showGripper;
