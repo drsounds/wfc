@@ -439,19 +439,23 @@ namespace DrSounds.WFC
                 return;
             WFCColorTable colors = Colors;
 
-            // The title bar is drawn in memory first, so that the text does not flicker.
-            Rectangle top = new(0, 0, size.Width, inside.Top);
-            using (BufferedGraphics buffer = BufferedGraphicsManager.Current.Allocate(graphics, top))
-            {
-                DrawBackground(buffer.Graphics, layout, top, colors);
+            DrawPart(graphics, layout, new Rectangle(0, 0, size.Width, inside.Top), colors, hasCaption: true);
+            DrawPart(graphics, layout, Rectangle.FromLTRB(0, inside.Top, inside.Left, inside.Bottom), colors);
+            DrawPart(graphics, layout, Rectangle.FromLTRB(inside.Right, inside.Top, size.Width, inside.Bottom), colors);
+            DrawPart(graphics, layout, Rectangle.FromLTRB(0, inside.Bottom, size.Width, size.Height), colors);
+        }
+
+        /// <summary>Draws the title bar or a border in memory first, so that it does not flicker.</summary>
+        private void DrawPart(Graphics graphics, Layout layout, Rectangle bounds, WFCColorTable colors, bool hasCaption = false)
+        {
+            if (bounds.Width <= 0 || bounds.Height <= 0)
+                return;
+            using BufferedGraphics buffer = BufferedGraphicsManager.Current.Allocate(graphics, bounds);
+            DrawBackground(buffer.Graphics, layout, bounds, colors);
+            if (hasCaption)
                 DrawCaption(buffer.Graphics, layout, colors);
-                DrawBorder(buffer.Graphics, layout, colors);
-                buffer.Render(graphics);
-            }
-            DrawBackground(graphics, layout, Rectangle.FromLTRB(0, inside.Top, inside.Left, inside.Bottom), colors);
-            DrawBackground(graphics, layout, Rectangle.FromLTRB(inside.Right, inside.Top, size.Width, inside.Bottom), colors);
-            DrawBackground(graphics, layout, Rectangle.FromLTRB(0, inside.Bottom, size.Width, size.Height), colors);
-            DrawBorder(graphics, layout, colors);
+            DrawBorder(buffer.Graphics, layout, bounds.Location, colors);
+            buffer.Render(graphics);
         }
 
         /// <summary>Fills a part of the frame, so that its gradient continues that of the menu bar.</summary>
@@ -470,11 +474,16 @@ namespace DrSounds.WFC
         }
 
         /// <summary>Draws the outer line with the shape of the window.</summary>
-        private void DrawBorder(Graphics graphics, Layout layout, WFCColorTable colors)
+        /// <param name="graphics">The part in memory.</param>
+        /// <param name="layout">The layout of the window.</param>
+        /// <param name="origin">The top left corner of the part, which GDI does not know.</param>
+        /// <param name="colors">The colors.</param>
+        private void DrawBorder(Graphics graphics, Layout layout, Point origin, WFCColorTable colors)
         {
             if (layout.Maximized || !hasRegion)
                 return;
             nint region = CreateRegion(layout, shape.Radius);
+            _ = OffsetRgn(region, -origin.X, -origin.Y);
             nint brush = CreateSolidBrush(ColorTranslator.ToWin32(active ? colors.FrameBorder : colors.InactiveFrameBorder));
             nint dc = graphics.GetHdc();
             try
@@ -634,6 +643,9 @@ namespace DrSounds.WFC
 
         [DllImport("gdi32.dll")]
         private static extern nint CreateRoundRectRgn(int left, int top, int right, int bottom, int width, int height);
+
+        [DllImport("gdi32.dll")]
+        private static extern int OffsetRgn(nint region, int x, int y);
 
         [DllImport("gdi32.dll")]
         private static extern nint CreateSolidBrush(int color);

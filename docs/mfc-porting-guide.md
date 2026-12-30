@@ -71,7 +71,7 @@ namespace is `DrSounds.WFC`.
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="DrSounds.WFC" Version="0.2.13" />
+    <PackageReference Include="DrSounds.WFC" Version="0.3.3" />
   </ItemGroup>
 </Project>
 ```
@@ -180,6 +180,7 @@ Each step builds, and can be checked before the next one:
 | `CMFCPopupMenu::SetAnimationType(CMFCPopupMenu::FADE)`, `NO_ANIMATION`, `SYSTEM_DEFAULT_ANIMATION` | `WFCPopupMenu.SetAnimationType(WFCMenuAnimationType.Fade)`, `None`, `SystemDefault`. There is no `UNFOLD` or `SLIDE`; use `Fade`. `SetAnimationDuration` replaces `SetAnimationSpeed` |
 | `CFrameWndEx::OnApplicationLook`, `ID_VIEW_APPLOOK_*` | `CommandMap.OnCommandRange` with a handler that calls `SetDefaultManager`, as in `ExampleFrame`. Save the choice yourself |
 | `OnChangeVisualManager` | the same virtual method of `WFCFrame` |
+| Title bar and borders that `CMFCVisualManagerOffice2007` draws (`IsOwnerDrawCaption`, `OnNcPaint`) | `UseThemedFrame = true` in the frame, since 0.3.3. It is off by default. [Title bar and borders](../README.md#title-bar-and-borders) |
 
 As in MFC, an item is disabled while nothing on the route handles its command,
 an update handler that only calls `SetCheck` leaves the item enabled, and a
@@ -751,7 +752,7 @@ large parts of `WFCFrame`.
 | Ctrl+Z, Y, X, C, V, and P go to the active view first, even if a text box in it or in a toolbar has the focus | Use `WFCFormView`, which passes them to its focused text box, or implement `Can...` and the edit methods |
 | `WFCScrollView` has no mapping modes, and scrolls in pixels | Use `Graphics.PageUnit` and transforms in `OnDraw` |
 | No ribbon | Use a `MenuStrip` and toolbars |
-| Visual managers draw menus, toolbars, the status bar, and panes, but not document tabs or controls in views. There is none for Office XP or Visual Studio 2008 | Use the closest one, or derive from `WFCVisualManager` |
+| Visual managers draw menus, toolbars, the status bar, panes, and with `UseThemedFrame` the frame, but not document tabs, MDI child windows, or controls in views. There is none for Office XP or Visual Studio 2008 | Use the closest one, or derive from `WFCVisualManager` |
 | Panes dock one after another at a side, not in nested rows and columns, and have no docking markers or tabbed documents | Dock them with `DockPaneAfter` and `AttachPane` |
 | `ProfileDirectory` stores toolbars, and the `Preferences` of `WFCAspect` classes, which are newer than 0.2.13 | Use the registry or your own file for other settings |
 | `CLinearTransitionFromSpeed`, `CParabolicTransitionFromAcceleration`, and `CSmoothStopTransition` start and end like MFC between two keyframes, but are not identical in the middle | Give the transition its own duration if it matters |
