@@ -16,7 +16,30 @@ between views of a document.
 
 ## Purpose
 
-One of the main goals of WFC is to make it easier to port legacy C++ MFC
+WFC is for new .NET applications as well as for porting old ones.
+
+### New applications
+
+MFC gave desktop applications a structure to start from, and much of that
+convenience was lost in the .NET era. Windows Forms has controls and dialogs,
+but leaves it to each application to connect its documents, windows, menus, and
+files. Other desktop frameworks still help with this: wxWidgets has a
+document/view framework, and Qt has model/view classes and actions that menus
+and toolbars share.
+
+WFC brings this to modern .NET. You write a document and a view, and get:
+
+- New, Open, Save, and Save As, with questions about unsaved changes;
+- tabs or MDI windows, and printing with preview;
+- commands that are handled in one place, and that keep menus, toolbars, and
+  shortcuts up to date;
+- toolbars that users can dock, float, and customize.
+
+You do not need to know MFC. Start with [the guide below](#1-define-a-document).
+
+### Porting MFC applications
+
+Another main goal of WFC is to make it easier to port legacy C++ MFC
 applications to C#. Windows Forms covers controls and dialogs, but parts of MFC
 never made it to .NET, such as the Document/View architecture of `CDocument` and
 `CView`. Without a replacement, moving to .NET meant rebuilding those parts by
