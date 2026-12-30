@@ -45,6 +45,9 @@ namespace DrSounds.WFC
         /// <summary>Gets the index of the button's image in the image list, or -1 for no image.</summary>
         public int ImageIndex { get; init; } = -1;
 
+        /// <summary>Gets the button's image, which takes precedence over <see cref="ImageIndex"/>. The caller keeps ownership.</summary>
+        public Image? Image { get; init; }
+
         /// <summary>Gets the button's style.</summary>
         public WFCToolBarButtonStyle Style { get; init; }
 
@@ -72,6 +75,12 @@ namespace DrSounds.WFC
 
         /// <summary>Gets the item that represents the button.</summary>
         public ToolStripItem Item { get; } = item;
+
+        /// <summary>
+        /// Gets or sets whether the event has been handled. Set this for an identifier of <see cref="WFCCommandId"/>
+        /// to replace the frame's own implementation.
+        /// </summary>
+        public bool Handled { get; set; }
     }
 
     /// <summary>Lets a handler update the state of a toolbar button, like the MFC <c>CCmdUI</c> class.</summary>

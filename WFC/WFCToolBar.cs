@@ -20,7 +20,13 @@ namespace DrSounds.WFC
         /// <summary>Initializes a toolbar without buttons.</summary>
         public WFCToolBar()
         {
-            ToolBarCtrl.Command += (_, e) => OnCommand(e);
+            ToolBarCtrl.Command += (_, e) =>
+            {
+                if (DockManager is { } manager)
+                    manager.RouteCommand(this, e);
+                else
+                    OnCommand(e);
+            };
             // Application.Idle is static, so it may only refer to the toolbar while its window exists.
             ToolBarCtrl.HandleCreated += (_, _) => Application.Idle += Application_Idle;
             ToolBarCtrl.HandleDestroyed += (_, _) => Application.Idle -= Application_Idle;
@@ -40,7 +46,19 @@ namespace DrSounds.WFC
         [Browsable(false)]
         public WFCToolBarCtrl ToolBarCtrl { get; } = new();
 
-        /// <summary>Gets or sets the title of the toolbar, which assistive technology announces.</summary>
+        /// <summary>Gets or sets the name that identifies the toolbar in a saved layout. Uses <see cref="Title"/> if empty.</summary>
+        [DefaultValue("")]
+        public string Name { get; set; } = string.Empty;
+
+        /// <summary>The frame's manager while the toolbar belongs to a <see cref="WFCFrame"/>.</summary>
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        internal WFCDockManager? DockManager
+        {
+            get => ToolBarCtrl.DockManager;
+            set => ToolBarCtrl.DockManager = value;
+        }
+
+        /// <summary>Gets or sets the title of the toolbar, which floating windows and assistive technology show.</summary>
         [DefaultValue("")]
         public string Title
         {
@@ -183,6 +201,9 @@ namespace DrSounds.WFC
             ArgumentNullException.ThrowIfNull(panel);
             ToolBarCtrl.Parent?.Controls.Remove(ToolBarCtrl);
             ToolBarCtrl.Dock = DockStyle.None;
+            ToolBarCtrl.AutoSize = true;
+            ToolBarCtrl.GripStyle = ToolStripGripStyle.Visible;
+            ToolBarCtrl.LayoutStyle = ToolStripLayoutStyle.StackWithOverflow;
             panel.Join(ToolBarCtrl, panel.Rows.Length);
         }
 
@@ -190,7 +211,7 @@ namespace DrSounds.WFC
         /// <remarks>This happens automatically when the application is idle.</remarks>
         public void UpdateCmdUI()
         {
-            if (updating || UpdateCommandUI is null)
+            if (updating || (UpdateCommandUI is null && DockManager is null))
                 return;
 
             updating = true;
@@ -200,7 +221,13 @@ namespace DrSounds.WFC
                 {
                     int index = ToolBarCtrl.Items.IndexOf(item);
                     if (index >= 0 && item.Available && ToolBarCtrl.GetCmdID(index) is var id && id != 0)
-                        OnUpdateCommandUI(new WFCToolBarUpdateEventArgs(ToolBarCtrl, id, item));
+                    {
+                        WFCToolBarUpdateEventArgs e = new(ToolBarCtrl, id, item);
+                        if (DockManager is { } manager)
+                            manager.RouteUpdate(this, e);
+                        else
+                            OnUpdateCommandUI(e);
+                    }
                 }
             }
             finally
@@ -216,6 +243,10 @@ namespace DrSounds.WFC
         /// <summary>Raises the <see cref="UpdateCommandUI"/> event.</summary>
         /// <param name="e">The event data.</param>
         protected virtual void OnUpdateCommandUI(WFCToolBarUpdateEventArgs e) => UpdateCommandUI?.Invoke(this, e);
+
+        internal void RaiseCommand(WFCToolBarCommandEventArgs e) => OnCommand(e);
+
+        internal void RaiseUpdateCommandUI(WFCToolBarUpdateEventArgs e) => OnUpdateCommandUI(e);
 
         /// <inheritdoc/>
         protected override void Dispose(bool disposing)

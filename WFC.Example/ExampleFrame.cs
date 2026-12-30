@@ -1,62 +1,44 @@
 namespace DrSounds.WFC.Example
 {
-    /// <summary>A frame with an edit toolbar.</summary>
+    /// <summary>A frame with edit and view toolbars, which the user can move and customize.</summary>
     public class ExampleFrame : WFCFrame
     {
-        private const int IdUndo = 1;
-        private const int IdRedo = 2;
-        private const int IdCut = 3;
-        private const int IdCopy = 4;
-        private const int IdPaste = 5;
-        private const int IdWordWrap = 6;
+        private const int IdWordWrap = 1;
 
         public ExampleFrame(bool useMdi) : base(useMdi)
         {
-            WFCToolBar toolBar = new() { Title = "Edit" };
-            toolBar.ToolBarCtrl.AddButtons(
-                new WFCToolBarButton { CommandId = IdUndo, Text = "Undo" },
-                new WFCToolBarButton { CommandId = IdRedo, Text = "Redo" },
+            // The frame implements the standard commands.
+            WFCToolBar editBar = new() { Name = "Edit", Title = "Edit" };
+            editBar.ToolBarCtrl.AddButtons(
+                new WFCToolBarButton { CommandId = WFCCommandId.EditUndo, Text = "Undo" },
+                new WFCToolBarButton { CommandId = WFCCommandId.EditRedo, Text = "Redo" },
                 WFCToolBarButton.Separator(),
-                new WFCToolBarButton { CommandId = IdCut, Text = "Cut" },
-                new WFCToolBarButton { CommandId = IdCopy, Text = "Copy" },
-                new WFCToolBarButton { CommandId = IdPaste, Text = "Paste" },
-                WFCToolBarButton.Separator(),
+                new WFCToolBarButton { CommandId = WFCCommandId.EditCut, Text = "Cut" },
+                new WFCToolBarButton { CommandId = WFCCommandId.EditCopy, Text = "Copy" },
+                new WFCToolBarButton { CommandId = WFCCommandId.EditPaste, Text = "Paste" });
+            DockControlBarAfter(editBar, StandardToolBar);
+
+            WFCToolBar viewBar = new() { Name = "View", Title = "View" };
+            viewBar.ToolBarCtrl.AddButtons(
                 new WFCToolBarButton { CommandId = IdWordWrap, Text = "Word Wrap", Style = WFCToolBarButtonStyle.Check });
-            toolBar.Command += ToolBar_Command;
-            toolBar.UpdateCommandUI += ToolBar_UpdateCommandUI;
-            DockControlBar(toolBar);
+            viewBar.Command += ViewBar_Command;
+            viewBar.UpdateCommandUI += ViewBar_UpdateCommandUI;
+            DockControlBarAfter(viewBar, editBar);
         }
 
-        private void ToolBar_Command(object? sender, WFCToolBarCommandEventArgs e)
+        private void ViewBar_Command(object? sender, WFCToolBarCommandEventArgs e)
         {
-            if (GetActiveView() is not ExampleView view)
+            if (e.CommandId == IdWordWrap && GetActiveView() is ExampleView view)
+                view.WordWrap = !view.WordWrap;
+        }
+
+        private void ViewBar_UpdateCommandUI(object? sender, WFCToolBarUpdateEventArgs e)
+        {
+            if (e.CommandId != IdWordWrap)
                 return;
-
-            switch (e.CommandId)
-            {
-                case IdUndo: view.Undo(); break;
-                case IdRedo: view.Redo(); break;
-                case IdCut: view.Cut(); break;
-                case IdCopy: view.Copy(); break;
-                case IdPaste: view.Paste(); break;
-                case IdWordWrap: view.WordWrap = !view.WordWrap; break;
-            }
-        }
-
-        private void ToolBar_UpdateCommandUI(object? sender, WFCToolBarUpdateEventArgs e)
-        {
             ExampleView? view = GetActiveView() as ExampleView;
-            e.Enable(e.CommandId switch
-            {
-                IdUndo => view?.CanUndo == true,
-                IdRedo => view?.CanRedo == true,
-                IdCut => view?.CanCut == true,
-                IdCopy => view?.CanCopy == true,
-                IdPaste => view?.CanPaste == true,
-                _ => view is not null
-            });
-            if (e.CommandId == IdWordWrap)
-                e.SetCheck(view?.WordWrap == true ? CheckState.Checked : CheckState.Unchecked);
+            e.Enable(view is not null);
+            e.SetCheck(view?.WordWrap == true ? CheckState.Checked : CheckState.Unchecked);
         }
     }
 }
