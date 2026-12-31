@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <PackageId>DrSounds.WFC</PackageId>
-    <Version>0.3.3</Version>
+    <Version>0.3.4</Version>
     <Authors>drsounds</Authors>
     <Description>A Windows Forms document/view library inspired by MFC.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
