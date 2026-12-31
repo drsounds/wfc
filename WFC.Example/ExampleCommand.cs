@@ -10,7 +10,7 @@ namespace DrSounds.WFC.Example
         ViewOutput = 4,
         ViewNotes = 5,
         ThemedFrame = 6,
-        // In the order of the View > Theme menu, like ID_VIEW_APPLOOK_* in an MFC project.
+        // The View > Theme commands, like ID_VIEW_APPLOOK_* in an MFC project.
         ThemeDefault = 20,
         ThemeWindows = 21,
         ThemeWindows7 = 22,
@@ -24,6 +24,9 @@ namespace DrSounds.WFC.Example
         ThemeOffice2007Aqua = 30,
         ThemeOffice2010 = 31,
         ThemeOffice2010Blue = 32,
-        ThemeOffice2010Black = 33
+        ThemeOffice2010Black = 33,
+        ThemeVS2008 = 34,
+        ThemeVS2010 = 35,
+        ThemeVS2012 = 36
     }
 }

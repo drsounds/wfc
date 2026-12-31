@@ -44,6 +44,9 @@ namespace DrSounds.WFC.Example
             AddMenuCommand(menu, ExampleCommand.ThemeOffice2003Olive, "Office 2003 (Olive)");
             AddMenuCommand(menu, ExampleCommand.ThemeOffice2003Silver, "Office 2003 (Silver)");
             AddMenuCommand(menu, ExampleCommand.ThemeVS2005, "&Visual Studio 2005");
+            AddMenuCommand(menu, ExampleCommand.ThemeVS2008, "Visual Studio 2008");
+            AddMenuCommand(menu, ExampleCommand.ThemeVS2010, "Visual Studio 2010");
+            AddMenuCommand(menu, ExampleCommand.ThemeVS2012, "Visual Studio 2012");
             menu.DropDownItems.Add(new ToolStripSeparator());
             AddMenuCommand(menu, ExampleCommand.ThemeOffice2007, "&Office 2007");
             AddMenuCommand(menu, ExampleCommand.ThemeOffice2007Black, "Office 2007 (Black)");
@@ -61,8 +64,8 @@ namespace DrSounds.WFC.Example
             CommandMap.OnUpdateCommandUI(ExampleCommand.ThemedFrame, cmdUI => cmdUI.SetCheck(UseThemedFrame));
             SetMessageString(ExampleCommand.ThemedFrame, "Extend the theme to the title bar and the borders of the window");
 
-            CommandMap.OnCommandRange(ExampleCommand.ThemeDefault, ExampleCommand.ThemeOffice2010Black, ChangeTheme);
-            CommandMap.OnUpdateCommandUIRange(ExampleCommand.ThemeDefault, ExampleCommand.ThemeOffice2010Black,
+            CommandMap.OnCommandRange(ExampleCommand.ThemeDefault, ExampleCommand.ThemeVS2012, ChangeTheme);
+            CommandMap.OnUpdateCommandUIRange(ExampleCommand.ThemeDefault, ExampleCommand.ThemeVS2012,
                 (command, cmdUI) => cmdUI.SetRadio(command == theme));
         }
 
@@ -77,6 +80,9 @@ namespace DrSounds.WFC.Example
                 ExampleCommand.ThemeOffice2003Olive => new WFCVisualManagerOffice2003(WFCOffice2003Style.Olive),
                 ExampleCommand.ThemeOffice2003Silver => new WFCVisualManagerOffice2003(WFCOffice2003Style.Silver),
                 ExampleCommand.ThemeVS2005 => new WFCVisualManagerVS2005(),
+                ExampleCommand.ThemeVS2008 => new WFCVisualManagerVS2008(),
+                ExampleCommand.ThemeVS2010 => new WFCVisualManagerVS2010(),
+                ExampleCommand.ThemeVS2012 => new WFCVisualManagerVS2012(),
                 ExampleCommand.ThemeOffice2007 => new WFCVisualManagerOffice2007(),
                 ExampleCommand.ThemeOffice2007Black => new WFCVisualManagerOffice2007(WFCOffice2007Style.ObsidianBlack),
                 ExampleCommand.ThemeOffice2007Silver => new WFCVisualManagerOffice2007(WFCOffice2007Style.Silver),
