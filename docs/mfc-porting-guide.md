@@ -175,7 +175,7 @@ Each step builds, and can be checked before the next one:
 | `ID_VIEW_STATUS_BAR` | `WFCCommand.ViewStatusBar` |
 | `ID_VIEW_TOOLBAR` | `WFCCommand.ViewToolBar`. `WFCCommand.ViewToolBars` is a submenu with all toolbars and panes instead |
 | `CDockablePane`, `DockPane`, `AttachToTabWnd`, `DockToWindow` | `WFCDockablePane`, `DockPane`, `AttachPane`, `DockPaneAfter`. The panes have a [table of their own](../README.md#6-add-dockable-panes) |
-| `CMFCVisualManager::SetDefaultManager(RUNTIME_CLASS(CMFCVisualManagerOffice2003))` | `WFCVisualManager.SetDefaultManager<WFCVisualManagerOffice2003>()`, and likewise for `VS2005`, `Windows`, and `Windows7`. [All themes](../README.md#7-choose-a-theme) |
+| `CMFCVisualManager::SetDefaultManager(RUNTIME_CLASS(CMFCVisualManagerOffice2003))` | `WFCVisualManager.SetDefaultManager<WFCVisualManagerOffice2003>()`, and likewise for the Visual Studio, Windows, and Office managers. [All themes](../README.md#7-choose-a-theme) |
 | `CMFCVisualManagerOffice2007::SetStyle` | `SetDefaultManager(new WFCVisualManagerOffice2007(WFCOffice2007Style.Silver))` |
 | `CMFCPopupMenu::SetAnimationType(CMFCPopupMenu::FADE)`, `NO_ANIMATION`, `SYSTEM_DEFAULT_ANIMATION` | `WFCPopupMenu.SetAnimationType(WFCMenuAnimationType.Fade)`, `None`, `SystemDefault`. There is no `UNFOLD` or `SLIDE`; use `Fade`. `SetAnimationDuration` replaces `SetAnimationSpeed` |
 | `CFrameWndEx::OnApplicationLook`, `ID_VIEW_APPLOOK_*` | `CommandMap.OnCommandRange` with a handler that calls `SetDefaultManager`, as in `ExampleFrame`. Save the choice yourself |
@@ -752,7 +752,7 @@ large parts of `WFCFrame`.
 | Ctrl+Z, Y, X, C, V, and P go to the active view first, even if a text box in it or in a toolbar has the focus | Use `WFCFormView`, which passes them to its focused text box, or implement `Can...` and the edit methods |
 | `WFCScrollView` has no mapping modes, and scrolls in pixels | Use `Graphics.PageUnit` and transforms in `OnDraw` |
 | No ribbon | Use a `MenuStrip` and toolbars |
-| Visual managers draw menus, toolbars, the status bar, panes, and with `UseThemedFrame` the frame, but not document tabs, MDI child windows, or controls in views. There is none for Office XP or Visual Studio 2008 | Use the closest one, or derive from `WFCVisualManager` |
+| Visual managers draw menus, toolbars, the status bar, panes, and with `UseThemedFrame` the frame, but not document tabs, MDI child windows, or controls in views. There is none for Office XP | Use the closest one, or derive from `WFCVisualManager` |
 | Panes dock one after another at a side, not in nested rows and columns, and have no docking markers or tabbed documents | Dock them with `DockPaneAfter` and `AttachPane` |
 | `ProfileDirectory` stores toolbars, and the `Preferences` of `WFCAspect` classes, which are newer than 0.2.13 | Use the registry or your own file for other settings |
 | `CLinearTransitionFromSpeed`, `CParabolicTransitionFromAcceleration`, and `CSmoothStopTransition` start and end like MFC between two keyframes, but are not identical in the middle | Give the transition its own duration if it matters |

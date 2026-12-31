@@ -45,6 +45,9 @@ namespace DrSounds.WFC.Tests
             new WFCVisualManagerWindows(),
             new WFCVisualManagerWindows7(),
             new WFCVisualManagerVS2005(),
+            new WFCVisualManagerVS2008(),
+            new WFCVisualManagerVS2010(),
+            new WFCVisualManagerVS2012(),
             .. Enum.GetValues<WFCOffice2003Style>().Select(style => new WFCVisualManagerOffice2003(style)),
             .. Enum.GetValues<WFCOffice2007Style>().Select(style => new WFCVisualManagerOffice2007(style)),
             .. Enum.GetValues<WFCOffice2010Style>().Select(style => new WFCVisualManagerOffice2010(style))
@@ -75,6 +78,17 @@ namespace DrSounds.WFC.Tests
         {
             Assert.AreEqual(typeof(WFCVisualManager), WFCVisualManager.GetInstance().GetType());
             Assert.IsNull(WFCVisualManager.GetInstance().Renderer);
+        }
+
+        [TestMethod]
+        public void VisualStudioManagersHaveDistinctPalettes()
+        {
+            Assert.AreEqual(Color.FromArgb(0xDC, 0xE8, 0xF4).ToArgb(),
+                new WFCVisualManagerVS2008().ColorTable.MenuStripGradientBegin.ToArgb());
+            Assert.AreEqual(Color.FromArgb(0xD5, 0xDC, 0xE5).ToArgb(),
+                new WFCVisualManagerVS2010().ColorTable.MenuStripGradientBegin.ToArgb());
+            Assert.AreEqual(Color.FromArgb(0xF2, 0xF2, 0xF2).ToArgb(),
+                new WFCVisualManagerVS2012().ColorTable.MenuStripGradientBegin.ToArgb());
         }
 
         [TestMethod]

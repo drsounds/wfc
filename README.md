@@ -704,6 +704,9 @@ WFCVisualManager.SetDefaultManager(null);   // The default look of Windows Forms
 | `WFCVisualManagerWindows7` | Windows 7 | |
 | `WFCVisualManagerOffice2003` | Office 2003 | `Blue`, `Olive`, `Silver` |
 | `WFCVisualManagerVS2005` | Visual Studio 2005 | |
+| `WFCVisualManagerVS2008` | Visual Studio 2008 | |
+| `WFCVisualManagerVS2010` | Visual Studio 2010 | |
+| `WFCVisualManagerVS2012` | Visual Studio 2012 | |
 | `WFCVisualManagerOffice2007` | Office 2007 | `LunaBlue`, `ObsidianBlack`, `Silver`, `Aqua` |
 | `WFCVisualManagerOffice2010` | Office 2010 | `Silver`, `Blue`, `Black` |
 
