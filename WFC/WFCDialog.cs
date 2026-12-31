@@ -89,6 +89,7 @@ namespace DrSounds.WFC
         {
             if (!DesignMode)
             {
+                WFCVisualStyle.ApplyToWindow(this);
 #if WINDOWS
                 WFCPopupMenu.Attach(this);
 #endif

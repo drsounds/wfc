@@ -45,6 +45,12 @@ namespace DrSounds.WFC
 
         protected override bool ShowWithoutActivation => true;
 
+        protected override void OnLoad(EventArgs e)
+        {
+            WFCVisualStyle.ApplyToWindow(this);
+            base.OnLoad(e);
+        }
+
         /// <summary>Shows or hides the window once its owner is visible.</summary>
         public void ShowFrame(bool show)
         {

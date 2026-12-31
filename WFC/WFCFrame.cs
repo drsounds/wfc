@@ -60,7 +60,12 @@ namespace DrSounds.WFC
                     UpdateMenu();
             };
 #endif
-            MdiChildActivate += (_, _) => UpdateWindowTitle();
+            MdiChildActivate += (_, _) =>
+            {
+                if (ActiveMdiChild is { } child)
+                    WFCVisualStyle.EnsureApplied(child);
+                UpdateWindowTitle();
+            };
             Controls.Add(documentArea.Tabs);
             Controls.Add(standardMenu.Strip);
             MainMenuStrip = standardMenu.Strip;
@@ -733,6 +738,7 @@ namespace DrSounds.WFC
                     StartPosition = FormStartPosition.WindowsDefaultBounds,
                     MdiParent = this
                 };
+                WFCVisualStyle.EnsureApplied(child);
                 child.Controls.Add(view);
                 FormWindowState state = child.WindowState;
                 child.SizeChanged += (_, _) =>

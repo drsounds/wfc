@@ -34,7 +34,7 @@ namespace DrSounds.WFC
         {
             // The user may have turned high contrast on or off.
             WFCVisualManager.Apply();
-            UpdateThemedFrame();
+            WFCVisualManager.NotifyFrames();
             base.OnSystemColorsChanged(e);
         }
 #endif

@@ -49,6 +49,12 @@ namespace DrSounds.WFC
 
         protected override bool ShowWithoutActivation => true;
 
+        protected override void OnLoad(EventArgs e)
+        {
+            WFCVisualStyle.ApplyToWindow(this);
+            base.OnLoad(e);
+        }
+
         /// <summary>Starts to drag the window by an empty part of its toolbar.</summary>
         public void StartDrag(Point screenPoint) => captionPressed(band, screenPoint);
 

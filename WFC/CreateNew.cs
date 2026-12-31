@@ -35,6 +35,14 @@
         /// <summary>Gets the selected template after the user confirms the dialog.</summary>
         public WFCDocTemplate? SelectedTemplate { get; private set; }
 
+        /// <inheritdoc/>
+        protected override void OnLoad(EventArgs e)
+        {
+            if (!DesignMode)
+                WFCVisualStyle.ApplyToWindow(this);
+            base.OnLoad(e);
+        }
+
         private void createButton_Click(object? sender, EventArgs e)
         {
             if (listView1.SelectedItems.Count == 0)

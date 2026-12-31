@@ -734,6 +734,43 @@ Override `CreateRenderer` to draw menus and toolbars yourself, or methods such a
 `OnDrawPaneCaption` and `OnFillBarBackground` for the other parts. Override
 `OnChangeVisualManager` of the frame to adapt your own controls when the theme changes.
 
+For a style that also customizes window frames, derive from `WFCVisualStyle`. It has the same
+renderer, color table, and drawing overrides as a visual manager, plus window lifecycle hooks:
+
+```csharp
+public class MyStyle : WFCVisualStyle
+{
+    private readonly Dictionary<Form, FormBorderStyle> borders = new();
+
+    protected override WFCColorTable CreateColorTable() => new DarkRedColors();
+
+    protected override void OnApplyWindowStyle(Form window)
+    {
+        borders.Add(window, window.FormBorderStyle);
+        window.FormBorderStyle = FormBorderStyle.FixedSingle;
+        // A style can instead attach its own frame renderer here.
+    }
+
+    protected override void OnRemoveWindowStyle(Form window)
+    {
+        if (!window.IsDisposed)
+            window.FormBorderStyle = borders[window];
+        borders.Remove(window);
+    }
+}
+
+WFCVisualManager.SetDefaultManager(new MyStyle());
+```
+
+WFC applies the hooks to its main frames, dialogs (including modal dialogs), floating bars and panes,
+and MDI child windows. Call `WFCVisualStyle.ApplyToWindow(form)` for another form after configuring it
+on its UI thread. Remove event handlers
+and restore properties in `OnRemoveWindowStyle`: WFC calls it before reapplying a style on a manager or
+skin change, when replacing the style, and when the window is disposed. The window may already be
+disposed during cleanup. Override `CreateSkinColorTable`
+to customize how the user's tint and accent modify the style. A custom frame renderer is responsible
+for its own platform-specific drawing and window behavior.
+
 #### Tint and accent
 
 ![The example with a skin, and the Colors dialog](https://raw.githubusercontent.com/drsounds/wfc/HEAD/docs/skins.png)
@@ -768,7 +805,7 @@ The frame follows the theme and the skin. The size of the client area does not c
 square while the window is maximized. Themes without colors of their own (`WFCVisualManager` and
 `WFCVisualManagerWindows` without a skin) keep the title bar of Windows, and so does high contrast.
 Windows draws no shadow around a themed frame. MDI child windows, floating toolbars and panes, and dialogs
-keep the title bar of Windows.
+keep their native title bars unless a custom `WFCVisualStyle` changes them.
 
 In a theme of your own, override `FrameGradientBegin`, `FrameGradientEnd`, `FrameText`, `FrameBorder`, or
 `FrameCornerRadius` of `WFCColorTable`; the default colors are those of the menu bar. In the example,
