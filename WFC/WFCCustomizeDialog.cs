@@ -63,6 +63,12 @@ namespace DrSounds.WFC
             base.Dispose(disposing);
         }
 
+        protected override void OnLoad(EventArgs e)
+        {
+            WFCVisualStyle.ApplyToWindow(this);
+            base.OnLoad(e);
+        }
+
         private WFCBarEntry? SelectedToolBar =>
             toolBars.SelectedIndex >= 0 ? manager.Entries[toolBars.SelectedIndex] : null;
 
@@ -244,6 +250,7 @@ namespace DrSounds.WFC
             prompt.Controls.AddRange([label, textBox, ok, cancel]);
             prompt.AcceptButton = ok;
             prompt.CancelButton = cancel;
+            WFCVisualStyle.ApplyToWindow(prompt);
             return prompt.ShowDialog(this) == DialogResult.OK ? textBox.Text.Trim() : null;
         }
 

@@ -20,7 +20,7 @@ namespace DrSounds.WFC
 
         /// <summary>
         /// Applies the current style to a form. WFC calls this for its frames, dialogs, and MDI children; call it for
-        /// other forms after configuring them.
+        /// other forms after configuring them, on their UI thread.
         /// </summary>
         /// <param name="window">The window to style.</param>
         public static void ApplyToWindow(Form window)
@@ -60,7 +60,9 @@ namespace DrSounds.WFC
         {
         }
 
-        /// <summary>Removes changes and event handlers installed by <see cref="OnApplyWindowStyle"/>.</summary>
+        /// <summary>
+        /// Removes changes and event handlers installed by <see cref="OnApplyWindowStyle"/>. The window may already be disposed.
+        /// </summary>
         /// <param name="window">The window previously styled.</param>
         protected virtual void OnRemoveWindowStyle(Form window)
         {

@@ -53,7 +53,7 @@ namespace DrSounds.WFC
             NotifyFrames();
         }
 
-        private static void NotifyFrames()
+        internal static void NotifyFrames()
         {
             HashSet<Form> styled = [];
             foreach (Form form in Application.OpenForms.Cast<Form>().ToArray())
