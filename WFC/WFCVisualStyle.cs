@@ -41,6 +41,13 @@ namespace DrSounds.WFC
             next?.OnApplyWindowStyle(window);
         }
 
+        internal static void EnsureApplied(Form window)
+        {
+            WFCVisualStyle? current = Current as WFCVisualStyle;
+            if (windows.TryGetValue(window, out WindowState? state) ? state.Style != current : current is not null)
+                ApplyToWindow(window);
+        }
+
         private static void WindowDisposed(object? sender, EventArgs e)
         {
             if (sender is Form window && windows.TryGetValue(window, out WindowState? state))

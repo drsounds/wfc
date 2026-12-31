@@ -144,5 +144,21 @@ namespace DrSounds.WFC.Tests
             frame.DockPane(pane);
             Assert.AreEqual(1, style.Removed.Count(item => item == floating));
         }
+
+        [TestMethod]
+        public void StylesApplicationCreatedMdiChildOnActivation()
+        {
+            Style style = new();
+            WFCVisualManager.SetDefaultManager(style);
+            using WFCFrame frame = new(WFCDocumentMode.Mdi) { App = new App() };
+            frame.Show();
+            using Form child = new() { MdiParent = frame };
+            child.Show();
+            Application.DoEvents();
+            Assert.AreEqual(1, style.Applied.Count(item => item == child));
+            child.Activate();
+            Application.DoEvents();
+            Assert.AreEqual(1, style.Applied.Count(item => item == child));
+        }
     }
 }
