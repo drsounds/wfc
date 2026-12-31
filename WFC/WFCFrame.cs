@@ -733,6 +733,7 @@ namespace DrSounds.WFC
                     StartPosition = FormStartPosition.WindowsDefaultBounds,
                     MdiParent = this
                 };
+                WFCVisualStyle.ApplyToWindow(child);
                 child.Controls.Add(view);
                 FormWindowState state = child.WindowState;
                 child.SizeChanged += (_, _) =>

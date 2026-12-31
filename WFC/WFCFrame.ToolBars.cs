@@ -140,6 +140,7 @@ namespace DrSounds.WFC
             base.OnLoad(e);
             if (!DesignMode)
             {
+                WFCVisualStyle.ApplyToWindow(this);
                 DockDesignedToolBars();
                 DockDesignedPanes();
             }

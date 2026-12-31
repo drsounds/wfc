@@ -55,9 +55,17 @@ namespace DrSounds.WFC
 
         private static void NotifyFrames()
         {
+            HashSet<Form> styled = [];
             foreach (Form form in Application.OpenForms.Cast<Form>().ToArray())
             {
-                if (form is WFCFrame { InvokeRequired: false } frame)
+                if (form.InvokeRequired)
+                    continue;
+                if (styled.Add(form))
+                    WFCVisualStyle.ApplyToWindow(form);
+                foreach (Form child in form.MdiChildren)
+                    if (styled.Add(child))
+                        WFCVisualStyle.ApplyToWindow(child);
+                if (form is WFCFrame frame)
                     frame.NotifyChangeVisualManager();
             }
         }
@@ -196,7 +204,7 @@ namespace DrSounds.WFC
                 UpdateSkin();
                 return colorTable ??= createdSkin is null
                     ? CreateColorTable()
-                    : new WFCSkinColorTable(CreateColorTable(), createdSkin);
+                    : CreateSkinColorTable(CreateColorTable(), createdSkin);
             }
         }
 
@@ -229,6 +237,13 @@ namespace DrSounds.WFC
         /// <summary>Creates the colors of this look. The default is the colors of Windows.</summary>
         /// <returns>The colors.</returns>
         protected virtual WFCColorTable CreateColorTable() => new();
+
+        /// <summary>Creates the colors of this look with the user's tint and accent.</summary>
+        /// <param name="colors">The colors of the look without a skin.</param>
+        /// <param name="skin">The user's tint and accent.</param>
+        /// <returns>The colors with the skin applied.</returns>
+        protected virtual WFCColorTable CreateSkinColorTable(WFCColorTable colors, WFCSkin skin) =>
+            new WFCSkinColorTable(colors, skin);
 
         /// <summary>
         /// Creates what draws menus, toolbars, and status bars. The default is a <see cref="WFCToolStripRenderer"/> if
