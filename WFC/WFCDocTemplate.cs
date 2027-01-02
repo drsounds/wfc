@@ -6,6 +6,9 @@ namespace DrSounds.WFC
         private string fileExtension = ".wfc";
         private string? fileTypeId;
         private int untitledCount;
+        private string? fileTypeName;
+        private string? contentType;
+        private WFCToolSet? tools;
 
         /// <summary>Gets or sets the document type's icon.</summary>
         public required Icon Icon { get; set; }
@@ -56,6 +59,88 @@ namespace DrSounds.WFC
                 fileTypeId = value;
             }
         }
+
+        /// <summary>
+        /// Gets or sets the name of the file type that Windows Explorer shows, such as "Contoso Drawing". The default is
+        /// <see cref="Title"/>.
+        /// </summary>
+        public string FileTypeName
+        {
+            get => fileTypeName ?? Title;
+            set
+            {
+                ArgumentException.ThrowIfNullOrWhiteSpace(value);
+                fileTypeName = value;
+            }
+        }
+
+        /// <summary>
+        /// Gets or sets the MIME type of the files, such as <c>application/x-contoso-drawing</c>, or null for none.
+        /// </summary>
+        /// <exception cref="ArgumentException">The value is not a type and a subtype with a slash between them.</exception>
+        public string? ContentType
+        {
+            get => contentType;
+            set
+            {
+                if (value is not null && (value.Any(char.IsWhiteSpace) || value.Split('/') is not [{ Length: > 0 }, { Length: > 0 }]))
+                    throw new ArgumentException("The content type must be a type and a subtype, such as text/plain.", nameof(value));
+                contentType = value;
+            }
+        }
+
+        /// <summary>
+        /// Registers the file type of this template in Windows for the current user, so that Windows Explorer shows its
+        /// name and icon and opens its files with the application.
+        /// </summary>
+        /// <param name="printCommands">
+        /// Whether to also register the Print commands of Windows Explorer. Pass <see langword="true"/> if the view supports
+        /// printing and the application calls <see cref="WFCApp.ProcessShellCommand"/>.
+        /// </param>
+        /// <exception cref="InvalidOperationException">The template has not been added to an application.</exception>
+        /// <remarks>
+        /// <see cref="WFCApp.RegisterShellFileTypes"/> does this for all templates, and describes what is registered. This
+        /// does nothing on macOS and Linux.
+        /// </remarks>
+        public void RegisterShellFileType(bool printCommands = false) => RequireApp().RegisterShellFileTypes([this], printCommands);
+
+        /// <summary>Removes what <see cref="RegisterShellFileType"/> registered.</summary>
+        public void UnregisterShellFileType() => WFCShellFileTypes.Unregister([this]);
+
+        /// <summary>
+        /// Gets whether Windows opens the file type of this template with this application, for the current user. The user
+        /// may still have chosen another default application for the extension.
+        /// </summary>
+        /// <returns>Whether the file type is registered; always false on macOS and Linux.</returns>
+        public bool IsShellFileTypeRegistered() => WFCShellFileTypes.IsRegistered(this);
+
+        /// <summary>
+        /// Gets or sets the tools that the toolbox of the frame shows while a document of this type is active. It starts with
+        /// <see cref="WFCTool.Pointer"/>.
+        /// </summary>
+        /// <remarks>
+        /// A frame gets a toolbox when a template has more tools than the pointer, or with
+        /// <see cref="WFCFrame.EnableToolBox"/>. Several templates can share a set. A view can replace it with
+        /// <see cref="WFCView.Tools"/>.
+        /// </remarks>
+        public WFCToolSet Tools
+        {
+            get => tools ??= [];
+            set
+            {
+                ArgumentNullException.ThrowIfNull(value);
+                tools = value;
+            }
+        }
+
+        /// <summary>Whether the application has given the template tools.</summary>
+        internal bool HasTools => tools?.HasTools == true;
+
+        /// <summary>The application that the template was added to.</summary>
+        internal WFCApp? App { get; set; }
+
+        private WFCApp RequireApp() => App
+            ?? throw new InvalidOperationException("Add the document template to the application before registering its file type.");
 
         /// <summary>
         /// Gets or sets a function that returns the menu that a frame shows while a document of this type is active, like the

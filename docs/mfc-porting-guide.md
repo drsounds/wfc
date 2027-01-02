@@ -71,7 +71,7 @@ namespace is `DrSounds.WFC`.
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="DrSounds.WFC" Version="0.3.3" />
+    <PackageReference Include="DrSounds.WFC" Version="0.3.5" />
   </ItemGroup>
 </Project>
 ```
@@ -137,7 +137,7 @@ Each step builds, and can be checked before the next one:
 | `CDocument::OnCloseDocument`, `SaveModified` | `WFCFrame.CloseDocument(document)` |
 | `CFrameWnd::GetActiveView`, `GetActiveDocument` | The same methods of `WFCFrame` |
 | `CCommandLineInfo`, `ParseCommandLine`, `ProcessShellCommand` | `WFCCommandLineInfo` and the same methods of `WFCApp`; see [Files at startup](#files-at-startup) |
-| `EnableShellOpen`, `RegisterShellFileTypes(TRUE)` | The same methods of `WFCApp`, for the current user and without DDE. `FileTypeId` of the template is `regFileTypeId` |
+| `EnableShellOpen`, `RegisterShellFileTypes(TRUE)` | The same methods of `WFCApp`, for the current user and without DDE. `FileTypeId` of the template is `regFileTypeId`. `RegisterShellFileType` of a template registers only that type |
 | `m_pMainWnd->DragAcceptFiles()` | `DragAcceptFiles()` in the constructor of the frame |
 | `CRecentFileList` | Not in WFC. Call `OpenDocument` for the chosen file |
 | `GetDocument()` | `(MyDocument)Document` |
@@ -734,7 +734,7 @@ For text, XML, and other formats that do not use `CArchive`, read or write
 
 ## Where WFC does less than MFC
 
-This describes version 0.3.3. Check the source before you work around something,
+This describes version 0.3.5. Check the source before you work around something,
 because it may have been added since. If the application needs a feature that is
 missing here, tell the user, and suggest adding it to WFC instead of copying
 large parts of `WFCFrame`.

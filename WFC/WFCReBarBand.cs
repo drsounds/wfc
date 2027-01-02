@@ -92,12 +92,17 @@ namespace DrSounds.WFC
         /// <summary>Gets or sets whether the band is shown.</summary>
         public bool Visible
         {
-            get => visible;
+            get => Pane?.IsPaneVisible ?? visible;
             set
             {
-                if (visible == value)
+                if (Visible == value)
                     return;
                 visible = value;
+                if (Pane is { } pane)
+                {
+                    pane.ShowPane(value);
+                    return;
+                }
                 Child.Visible = value;
                 MiniFrame?.ShowBar(value);
                 ReBar?.UpdateBands();
@@ -111,6 +116,9 @@ namespace DrSounds.WFC
         public bool AllowFloating { get; set; } = true;
 
         internal WFCMiniFrame? MiniFrame { get; set; }
+
+        /// <summary>The pane that shows the toolbar, for a toolbox that is a list.</summary>
+        internal WFCToolBoxPane? Pane { get; set; }
 
         /// <summary>The size that the control had when it was added.</summary>
         internal Size InitialChildSize { get; }

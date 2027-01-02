@@ -136,6 +136,8 @@ namespace DrSounds.WFC
                 e.CmdUI.SetCheck(StatusBar?.VisibleRequested == true);
             if (e.CommandId == WFCCommandId.ViewToolBar && !HasRoutedHandler(e.CommandId))
                 e.CmdUI.SetCheck(MainToolBar?.Band.Visible == true);
+            if (ToolBox is { } toolBox && toolBox.IsToolEnabled(e.CommandId) is not null && !HasRoutedHandler(e.CommandId))
+                e.CmdUI.SetCheck(toolBox.ActiveTool.CommandId == e.CommandId);
         }
 
         /// <inheritdoc/>
@@ -163,7 +165,7 @@ namespace DrSounds.WFC
 
         /// <summary>The toolbar of <c>ID_VIEW_TOOLBAR</c>.</summary>
         private WFCBarEntry? MainToolBar =>
-            dockManager.Entries.FirstOrDefault(entry => entry is { ToolBar: not null, IsUserDefined: false });
+            dockManager.Entries.FirstOrDefault(entry => entry is { ToolBar: not null, IsUserDefined: false, ToolBoxLayout: null });
 
         private bool HasRoutedHandler(int commandId) =>
             OnCmdMsg(new WFCCommandMessage(WFCCommandMessageKind.QueryHandler, commandId));
@@ -202,7 +204,7 @@ namespace DrSounds.WFC
                 case WFCCommandId.WindowTileVertical: LayoutMdi(MdiLayout.TileVertical); break;
                 case WFCCommandId.WindowArrangeIcons: LayoutMdi(MdiLayout.ArrangeIcons); break;
                 case WFCCommandId.AppExit: Close(); break;
-                default: return false;
+                default: return ToolBox?.Execute(commandId) == true;
             }
             return true;
         }
@@ -229,7 +231,7 @@ namespace DrSounds.WFC
             WFCCommandId.EditCut => ActiveView?.CanCut == true,
             WFCCommandId.EditCopy => ActiveView?.CanCopy == true,
             WFCCommandId.EditPaste => ActiveView?.CanPaste == true,
-            _ => null
+            _ => ToolBox?.IsToolEnabled(commandId)
         };
 
         /// <summary>

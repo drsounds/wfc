@@ -73,6 +73,7 @@ namespace DrSounds.WFC
             if (docTemplates.Contains(docTemplate))
                 throw new InvalidOperationException("The document template has already been registered.");
             docTemplates.Add(docTemplate);
+            docTemplate.App = this;
         }
 
         /// <summary>Initializes the application and runs its frame on the WinForms message loop.</summary>
@@ -173,13 +174,17 @@ namespace DrSounds.WFC
         /// <see langword="true"/> if the views support printing and the application calls <see cref="ProcessShellCommand"/>.
         /// </param>
         /// <remarks>
-        /// This uses <see cref="WFCDocTemplate.FileExtension"/>, <see cref="WFCDocTemplate.Title"/>,
-        /// <see cref="WFCDocTemplate.Icon"/>, and <see cref="WFCDocTemplate.FileTypeId"/>. If the extension already belongs to
+        /// This uses <see cref="WFCDocTemplate.FileExtension"/>, <see cref="WFCDocTemplate.FileTypeName"/>,
+        /// <see cref="WFCDocTemplate.Icon"/>, <see cref="WFCDocTemplate.ContentType"/>, and
+        /// <see cref="WFCDocTemplate.FileTypeId"/>. To register only some templates, call
+        /// <see cref="WFCDocTemplate.RegisterShellFileType"/>. If the extension already belongs to
         /// another application, that remains the default, and this one is listed under <b>Open with</b>. The icons are
         /// saved in <see cref="ProfileDirectory"/>.
         /// </remarks>
-        public void RegisterShellFileTypes(bool printCommands = false) => WFCShellFileTypes.Register(DocTemplates,
-            Path.Combine(ProfileDirectory, "Icons"), shellOpen, printCommands);
+        public void RegisterShellFileTypes(bool printCommands = false) => RegisterShellFileTypes(DocTemplates, printCommands);
+
+        internal void RegisterShellFileTypes(IEnumerable<WFCDocTemplate> templates, bool printCommands) =>
+            WFCShellFileTypes.Register(templates, Path.Combine(ProfileDirectory, "Icons"), shellOpen, printCommands);
 
         /// <summary>Removes what <see cref="RegisterShellFileTypes"/> registered, like <c>CWinApp::UnregisterShellFileTypes</c>.</summary>
         public void UnregisterShellFileTypes() => WFCShellFileTypes.Unregister(DocTemplates);

@@ -25,6 +25,18 @@ namespace DrSounds.WFC
         public DockStyle LastSide { get; set; } = DockStyle.Top;
         public int LastIndex { get; set; } = int.MaxValue;
         public bool LastBreak { get; set; } = true;
+        /// <summary>The layout of the toolbox, or null for other bars.</summary>
+        public WFCToolBoxLayout? ToolBoxLayout { get; set; }
+
+        /// <summary>The pane of the toolbox, which shows its buttons if it is a list.</summary>
+        public WFCToolBoxPane? ToolBoxPane { get; init; }
+
+        /// <summary>The name of the set of tools that the toolbox shows.</summary>
+        public string ToolSet { get; set; } = string.Empty;
+
+        /// <summary>The buttons of the sets of tools that the user has changed.</summary>
+        public Dictionary<string, List<string>> ToolSets { get; set; } = new();
+
         public int FloatWidth { get; set; }
         public Point? FloatLocation { get; set; }
     }
@@ -237,14 +249,14 @@ namespace DrSounds.WFC
             return entry;
         }
 
-        private WFCBarEntry Add(WFCReBarBand band, string name, string title)
+        private WFCBarEntry Add(WFCReBarBand band, string name, string title, WFCToolBoxPane? pane = null)
         {
             if (name.Length == 0)
                 name = title.Length > 0 ? title : "Bar";
             string uniqueName = name;
             for (int i = 2; entries.Exists(entry => entry.Name == uniqueName); i++)
                 uniqueName = $"{name} {i}";
-            WFCBarEntry entry = new(uniqueName, title, band);
+            WFCBarEntry entry = new(uniqueName, title, band) { ToolBoxPane = pane };
             entries.Add(entry);
             return entry;
         }
@@ -293,6 +305,17 @@ namespace DrSounds.WFC
                 band.MiniFrame = null;
                 miniFrame.Release();
             }
+            else if (band.Pane is { } pane)
+            {
+                bool visible = band.Visible;
+                band.Pane = null;
+                band.Visible = visible;
+                pane.Detach();
+                pane.ShowPane(false);
+                band.Child.Visible = visible;
+                // The application or a saved layout shows it as a toolbar again.
+                ApplyToolBoxLayout(entry, WFCToolBoxLayout.TwoColumns);
+            }
         }
 
         private void Float(WFCBarEntry entry, Point location, int width)
@@ -314,9 +337,11 @@ namespace DrSounds.WFC
             entry.FloatLocation = location;
         }
 
-        private void DockAgain(WFCReBarBand band)
+        private void DockAgain(WFCReBarBand band) => DockAgain(entries.Find(candidate => candidate.Band == band)!);
+
+        private void DockAgain(WFCBarEntry entry)
         {
-            WFCBarEntry entry = entries.Find(candidate => candidate.Band == band)!;
+            WFCReBarBand band = entry.Band;
             WFCReBar reBar = reBars[entry.LastSide];
             Undock(entry);
             int index = Math.Min(entry.LastIndex, reBar.Bands.Count);
@@ -373,6 +398,175 @@ namespace DrSounds.WFC
                 int width = band.MiniFrame?.Width ?? band.Bounds.Width;
                 return new Point(point.X - Math.Clamp(grabOffset, 0, Math.Max(0, Math.Min(width, 200) - 30)),
                     point.Y - WFCPlatform.ToolWindowCaptionHeight / 2 - SystemInformation.FrameBorderSize.Height);
+            }
+        }
+
+        #endregion
+
+        #region Toolbox
+
+        /// <summary>Adds a toolbox with its default layout at the left side.</summary>
+        public WFCBarEntry AddToolBox(WFCToolBar toolBar, WFCToolBoxPane pane)
+        {
+            WFCBarEntry entry = Add(new WFCReBarBand(toolBar.ToolBarCtrl, toolBar), toolBar.Name, toolBar.Title, pane);
+            Attach(toolBar, entry);
+            entry.DefaultButtons = new List<string>();
+            ApplyToolBoxLayout(entry, WFCToolBoxLayout.TwoColumns);
+            Dock(entry, DockStyle.Left);
+            return entry;
+        }
+
+        /// <param name="side">The new side of a toolbar, or none to keep it where it is.</param>
+        public void SetToolBoxLayout(WFCBarEntry entry, WFCToolBoxLayout layout, DockStyle side)
+        {
+            Point? floating = entry.Band.MiniFrame?.Location;
+            Undock(entry);
+            ApplyToolBoxLayout(entry, layout);
+            if (layout == WFCToolBoxLayout.List)
+            {
+                ShowInPane(entry);
+            }
+            else if (floating is { } location && side == DockStyle.None)
+            {
+                Float(entry, location, 0);
+            }
+            else
+            {
+                if (side != DockStyle.None && side != entry.LastSide)
+                {
+                    entry.LastSide = side;
+                    entry.LastIndex = int.MaxValue;
+                    entry.LastBreak = true;
+                }
+                entry.Band.Length = 0;
+                DockAgain(entry);
+            }
+            BarsChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        private static void ApplyToolBoxLayout(WFCBarEntry entry, WFCToolBoxLayout layout)
+        {
+            entry.ToolBoxLayout = layout;
+            entry.ToolBar!.ToolBarCtrl.GridColumns = layout switch
+            {
+                WFCToolBoxLayout.TwoColumns => 2,
+                WFCToolBoxLayout.List => 1,
+                _ => 0
+            };
+        }
+
+        private static void ShowInPane(WFCBarEntry entry)
+        {
+            bool visible = entry.Band.Visible;
+            entry.ToolBoxPane!.Attach(entry.ToolBar!.ToolBarCtrl);
+            entry.ToolBoxPane.ShowPane(visible);
+            entry.Band.Pane = entry.ToolBoxPane;
+        }
+
+        /// <summary>Makes a button available that the toolbox can show.</summary>
+        public void DefineButton(WFCBarEntry entry, WFCToolBarButton button, string? category)
+        {
+            string key = KeyOf(button.CommandId);
+            entry.Definitions[key] = new WFCCommandDefinition
+            {
+                Key = key,
+                Category = category is null ? entry.Title : $"{entry.Title}: {category}",
+                Button = button
+            };
+        }
+
+        /// <summary>Shows another set of tools, with the changes that the user made to it.</summary>
+        /// <param name="entry">The toolbox.</param>
+        /// <param name="name">The name of the set.</param>
+        /// <param name="buttons">The buttons of the application, where null is a separator.</param>
+        public void SwitchButtons(WFCBarEntry entry, string name, IEnumerable<WFCToolBarButton?> buttons)
+        {
+            entry.ToolSets = CaptureToolSets(entry);
+            entry.ToolSet = name;
+            entry.DefaultButtons = new List<string>();
+            WFCToolBarCtrl ctrl = entry.ToolBar!.ToolBarCtrl;
+            ctrl.SuspendLayout();
+            try
+            {
+                // Tools of two sets can have the same identifier but different images, so no button is used again.
+                SetButtons(entry, []);
+                foreach (WFCToolBarButton? button in buttons)
+                {
+                    string key = button is null ? WFCToolBarCtrl.SeparatorKey : KeyOf(button.CommandId);
+                    if (button is not null)
+                    {
+                        entry.Definitions[key] = new WFCCommandDefinition
+                        {
+                            Key = key,
+                            Category = entry.Definitions.GetValueOrDefault(key)?.Category ?? entry.Title,
+                            Button = button
+                        };
+                    }
+                    entry.DefaultButtons.Add(key);
+                }
+                RestoreToolSet(entry);
+            }
+            finally
+            {
+                ctrl.ResumeLayout();
+            }
+        }
+
+        private void RestoreToolSet(WFCBarEntry entry)
+        {
+            List<string>? changed = entry.ToolSets.GetValueOrDefault(entry.ToolSet);
+            SetButtons(entry, changed?.Where(key => key is not null) ?? entry.DefaultButtons!);
+            entry.Customized = changed is not null;
+        }
+
+        private static Dictionary<string, List<string>> CaptureToolSets(WFCBarEntry entry)
+        {
+            Dictionary<string, List<string>> sets = new(entry.ToolSets);
+            if (entry.Customized)
+                sets[entry.ToolSet] = GetButtons(entry.ToolBar!);
+            else
+                sets.Remove(entry.ToolSet);
+            return sets;
+        }
+
+        /// <summary>Fills the menu of the toolbox.</summary>
+        public void FillToolBoxMenu(ToolStripItemCollection items, WFCBarEntry entry)
+        {
+            ClearMenu(items);
+            AddLayoutItems(items, entry);
+            items.Add(new ToolStripSeparator());
+            items.Add(new ToolStripMenuItem("Hide", null, (_, _) => Show(entry.ToolBar!, false)));
+            if (AllowCustomization)
+                items.Add(new ToolStripMenuItem("Customize...", null, (_, _) => ShowCustomizeDialog()));
+        }
+
+        private void AddLayoutItems(ToolStripItemCollection items, WFCBarEntry entry)
+        {
+            bool vertical = entry.Band.ReBar?.IsVertical == true;
+            Add("Two Columns", WFCToolBoxLayout.TwoColumns, DockStyle.None, true);
+            Add("List", WFCToolBoxLayout.List, DockStyle.None, true);
+            Add("Horizontal Toolbar", WFCToolBoxLayout.SingleRow, DockStyle.Top, !vertical);
+            Add("Vertical Toolbar", WFCToolBoxLayout.SingleRow, DockStyle.Left, vertical);
+
+            void Add(string text, WFCToolBoxLayout layout, DockStyle side, bool sameSide)
+            {
+                bool current = entry.ToolBoxLayout == layout && sameSide;
+                ToolStripMenuItem item = new(text) { Checked = current };
+                item.Click += (_, _) =>
+                {
+                    if (!current)
+                        SetToolBoxLayout(entry, layout, side);
+                };
+                items.Add(item);
+            }
+        }
+
+        private static void ClearMenu(ToolStripItemCollection items)
+        {
+            foreach (ToolStripItem item in items.Cast<ToolStripItem>().ToArray())
+            {
+                items.Remove(item);
+                item.Dispose();
             }
         }
 
@@ -556,11 +750,7 @@ namespace DrSounds.WFC
         /// <summary>Fills a menu with the bars and the customization commands.</summary>
         public void FillMenu(ToolStripItemCollection items)
         {
-            foreach (ToolStripItem item in items.Cast<ToolStripItem>().ToArray())
-            {
-                items.Remove(item);
-                item.Dispose();
-            }
+            ClearMenu(items);
             foreach (WFCBarEntry entry in entries)
             {
                 ToolStripMenuItem item = new(entry.Title.Replace("&", "&&")) { Checked = entry.Band.Visible };
@@ -574,10 +764,16 @@ namespace DrSounds.WFC
             if (entries.Count > 0)
                 items.Add(new ToolStripSeparator());
             // As in the MFC menu of toolbars and docking windows.
-            if (Panes is { Panes.Count: > 0 } panes)
+            if (Panes is { } panes && panes.Panes.Any(pane => pane is not WFCToolBoxPane))
             {
                 panes.AddMenuItems(items);
                 items.Add(new ToolStripSeparator());
+            }
+            foreach (WFCBarEntry entry in entries.Where(entry => entry.ToolBoxLayout is not null))
+            {
+                ToolStripMenuItem layoutItem = new($"{entry.Title.Replace("&", "&&")} Layout");
+                AddLayoutItems(layoutItem.DropDownItems, entry);
+                items.Add(layoutItem);
             }
             ToolStripMenuItem lockItem = new("Lock the Toolbars") { Checked = Locked };
             lockItem.Click += (_, _) => Locked = !Locked;
@@ -704,8 +900,8 @@ namespace DrSounds.WFC
                 .OrderByDescending(entry => entry.Band.IsFloating))
             {
                 WFCReBarBand band = entry.Band;
-                bool hit = band.MiniFrame is { } miniFrame
-                    ? miniFrame.Bounds.Contains(point)
+                bool hit = band.MiniFrame is { } miniFrame ? miniFrame.Bounds.Contains(point)
+                    : band.Pane is { } pane ? pane.Visible && pane.RectangleToScreen(pane.ClientRectangle).Contains(point)
                     : band.ReBar is { } reBar && band.Bounds.Contains(reBar.PointToClient(point));
                 if (!hit)
                     continue;
@@ -727,6 +923,7 @@ namespace DrSounds.WFC
                 Rectangle bounds = item.Bounds;
                 bool before = ctrl.LayoutStyle switch
                 {
+                    _ when ctrl.GridColumns == 1 => point.Y < bounds.Y + bounds.Height / 2,
                     ToolStripLayoutStyle.VerticalStackWithOverflow => point.Y < bounds.Y + bounds.Height / 2,
                     ToolStripLayoutStyle.Flow => point.Y < bounds.Y ||
                         (point.Y < bounds.Bottom && point.X < bounds.X + bounds.Width / 2),
@@ -876,6 +1073,8 @@ namespace DrSounds.WFC
             {
                 panes.Loaded(state);
                 panes.Apply(state);
+                foreach (WFCBarEntry entry in entries.Where(entry => entry.ToolBoxLayout is not null && entry.Band.Pane is null))
+                    entry.ToolBoxPane!.ShowPane(false);
             }
             return true;
         }
@@ -913,7 +1112,7 @@ namespace DrSounds.WFC
             state.Bars.AddRange(Sides
                 .SelectMany(side => reBars[side].Bands)
                 .Select(band => entries.Find(entry => entry.Band == band))
-                .Concat(entries.Where(entry => entry.Band.IsFloating))
+                .Concat(entries.Where(entry => entry.Band.IsFloating || entry.Band.Pane is not null))
                 .Where(entry => entry is not null)
                 .Select(entry => Capture(entry!)));
             return state;
@@ -935,7 +1134,9 @@ namespace DrSounds.WFC
                 FloatX = location.X,
                 FloatY = location.Y,
                 FloatWidth = (band.MiniFrame?.ClientSize.Width ?? 0) * 96 / frame.DeviceDpi,
-                Buttons = entry.Customized && entry.ToolBar is { } toolBar ? GetButtons(toolBar) : null
+                Buttons = entry.ToolBoxLayout is null && entry.Customized && entry.ToolBar is { } toolBar ? GetButtons(toolBar) : null,
+                ToolBoxLayout = entry.ToolBoxLayout,
+                ToolSets = entry.ToolBoxLayout is not null && CaptureToolSets(entry) is { Count: > 0 } sets ? sets : null
             };
         }
 
@@ -973,6 +1174,12 @@ namespace DrSounds.WFC
                     ResetButtons(entry);
                 foreach ((WFCBarEntry entry, WFCBarState bar) in bars)
                 {
+                    if (entry.ToolBoxLayout is not null)
+                    {
+                        entry.ToolSets = new(bar.ToolSets?.Where(set => set.Value is not null) ?? []);
+                        RestoreToolSet(entry);
+                        continue;
+                    }
                     if (bar.Buttons is null || entry.ToolBar is null)
                         continue;
                     SetButtons(entry, bar.Buttons.Where(key => key is not null));
@@ -1000,7 +1207,13 @@ namespace DrSounds.WFC
             entry.LastBreak = state.Break;
             entry.LastIndex = int.MaxValue;
             Point location = new(state.FloatX, state.FloatY);
-            if (state.Floating)
+            if (entry.ToolBoxLayout is { } current)
+                ApplyToolBoxLayout(entry, state.ToolBoxLayout is { } layout && Enum.IsDefined(layout) ? layout : current);
+            if (entry.ToolBoxLayout == WFCToolBoxLayout.List)
+            {
+                ShowInPane(entry);
+            }
+            else if (state.Floating)
             {
                 int width = (int)Math.Clamp((long)state.FloatWidth * frame.DeviceDpi / 96, 0, 32767);
                 Float(entry, KeepOnScreen(location), width);

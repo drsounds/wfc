@@ -106,6 +106,7 @@ namespace DrSounds.WFC.Example
         {
             base.OnCommand(e);
             string name = Enum.IsDefined(typeof(WFCCommand), e.CommandId) ? ((WFCCommand)e.CommandId).ToString()
+                : ToolBox?.ActiveTool is { } tool && tool.CommandId == e.CommandId ? $"Tool {tool.Id}"
                 : Enum.IsDefined(typeof(ExampleCommand), e.CommandId) ? ((ExampleCommand)e.CommandId).ToString()
                 : e.CommandId.ToString(System.Globalization.CultureInfo.InvariantCulture);
             if (!IsDisposed)

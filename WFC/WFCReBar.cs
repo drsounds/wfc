@@ -531,6 +531,8 @@ namespace DrSounds.WFC
             int thickness;
             try
             {
+                foreach (WFCReBarBand band in bands)
+                    band.ToolBar?.ToolBarCtrl.SetGridLimit(available - GripperLength(band) - 2 * LogicalToDeviceUnits(1));
                 BuildRows(available);
                 thickness = 0;
                 foreach (Row row in rows)

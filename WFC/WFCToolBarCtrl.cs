@@ -28,6 +28,22 @@ namespace DrSounds.WFC
             public string? ToolTipText;
             /// <summary>The tooltip of the command, for a button without one of its own.</summary>
             public string? CommandToolTipText;
+            /// <summary>Whether the text of the item is its tooltip, in a list.</summary>
+            public bool IsToolTipShown;
+            /// <summary>The layout of the item outside a grid, or null while it is not in one.</summary>
+            public (bool AutoSize, Size Size, Padding Margin)? OriginalLayout;
+        }
+
+        /// <summary>A separator that is a horizontal line between the rows of a grid.</summary>
+        private sealed class CommandSeparator : ToolStripSeparator
+        {
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                if (Owner is WFCToolBarCtrl { GridColumns: > 0, gridHorizontal: false } owner)
+                    owner.Renderer!.DrawSeparator(new ToolStripSeparatorRenderEventArgs(e.Graphics, this, false));
+                else
+                    base.OnPaint(e);
+            }
         }
 
         private sealed class CommandButton : ToolStripButton
@@ -292,7 +308,7 @@ namespace DrSounds.WFC
                 Image = data?.Image,
                 Style = data?.Style ?? DefaultStyleOf(item),
                 State = GetItemState(item),
-                Text = item.Text ?? string.Empty,
+                Text = data is { IsToolTipShown: true } ? string.Empty : item.Text ?? string.Empty,
                 ToolTipText = data?.ToolTipText
             };
         }
@@ -611,12 +627,219 @@ namespace DrSounds.WFC
             Dock = DockStyle.None;
             AutoSize = false;
             GripStyle = ToolStripGripStyle.Hidden;
-            LayoutStyle = layoutStyle;
+            gridHorizontal = layoutStyle == ToolStripLayoutStyle.HorizontalStackWithOverflow;
+            Padding = gridColumns > 0 ? new Padding(1) : DefaultPadding;
+            LayoutStyle = gridColumns > 0 ? ToolStripLayoutStyle.Flow : layoutStyle;
+            if (gridColumns > 0)
+                ArrangeGrid();
         }
+
+        #region Grid
+
+        private int gridColumns;
+        private int gridLines;
+        private int gridWidth;
+        private int gridLimit;
+        private bool gridHorizontal;
+        private Size gridSize;
+
+        /// <summary>
+        /// Gets or sets the number of columns of a toolbox, or of rows if it is horizontal. One is a list with the names of the
+        /// buttons, and zero an ordinary toolbar. Call <see cref="PrepareForBand"/> after changing it.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        internal int GridColumns
+        {
+            get => gridColumns;
+            set
+            {
+                if (gridColumns == value)
+                    return;
+                gridColumns = value;
+                gridLines = 0;
+                SuspendLayout();
+                foreach (ToolStripItem item in Items.Cast<ToolStripItem>().ToArray())
+                    ApplyAppearance(item, GetData(item));
+                ResumeLayout();
+            }
+        }
+
+        /// <summary>Sets the width of the rows of a list.</summary>
+        internal void SetGridWidth(int width) => gridWidth = width;
+
+        /// <summary>Sets the length that a grid may have before it gets another column, or zero if there is no limit.</summary>
+        internal void SetGridLimit(int limit) => gridLimit = limit;
+
+        private int GridCellLength => Math.Max(Math.Max(ImageScalingSize.Width, ImageScalingSize.Height) + 2 * LogicalToDeviceUnits(4),
+            Math.Max(buttonSize.Width, buttonSize.Height));
+
+        private int GetGridRowWidth(int lines) =>
+            gridColumns == 1 ? Math.Max(GridCellLength, gridWidth - Padding.Horizontal) : lines * GridCellLength;
+
+        private Size GetGridItemSize(ToolStripItem item, int lines)
+        {
+            int cell = GridCellLength;
+            int gap = LogicalToDeviceUnits(7);
+            if (gridHorizontal)
+                return item is ToolStripSeparator ? new Size(gap, cell)
+                    : IsGridCell(item) ? new Size(cell, cell)
+                    : new Size(Math.Max(cell, item.GetPreferredSize(Size.Empty).Width), cell);
+            int width = GetGridRowWidth(lines);
+            return item is ToolStripSeparator ? new Size(width, gap)
+                : gridColumns > 1 && IsGridCell(item) ? new Size(cell, cell)
+                : new Size(width, cell);
+        }
+
+        /// <summary>Gets whether an item only shows its image. Others need the width of the toolbox.</summary>
+        private static bool IsGridCell(ToolStripItem item) =>
+            item is CommandButton { DisplayStyle: ToolStripItemDisplayStyle.Image };
+
+        /// <summary>Gives the items the sizes of the smallest grid that is not longer than the limit.</summary>
+        private Size ArrangeGrid()
+        {
+            ToolStripItem[] items = Items.Cast<ToolStripItem>().Where(item => item.Available).ToArray();
+            int lines = gridColumns;
+            Size size;
+            while (true)
+            {
+                Size[] sizes = items.Select(item => GetGridItemSize(item, lines)).ToArray();
+                size = gridHorizontal ? MeasureRows(sizes, lines) : MeasureGrid(sizes, GetGridRowWidth(lines));
+                int length = gridHorizontal ? size.Width + Padding.Horizontal : size.Height + Padding.Vertical;
+                if (gridColumns == 1 || gridLimit <= 0 || length <= gridLimit || lines >= items.Length)
+                    break;
+                lines++;
+            }
+            size += Padding.Size;
+            size.Width += GridGripWidth;
+            if (lines == gridLines && size == gridSize && items.All(item => item.Size == GetGridItemSize(item, lines)))
+                return size;
+            gridLines = lines;
+            gridSize = size;
+            SuspendLayout();
+            foreach (ToolStripItem item in items)
+                item.Size = GetGridItemSize(item, lines);
+            ResumeLayout();
+            return size;
+        }
+
+        /// <summary>Gets the narrowest grid with a number of rows.</summary>
+        private static Size MeasureRows(Size[] sizes, int rows)
+        {
+            if (sizes.Length == 0)
+                return Size.Empty;
+            int height = sizes.Max(size => size.Height);
+            int low = sizes.Max(size => size.Width);
+            int high = Math.Max(low, sizes.Sum(size => size.Width));
+            while (low < high)
+            {
+                int middle = (low + high) / 2;
+                if (MeasureGrid(sizes, middle).Height <= rows * height)
+                    high = middle;
+                else
+                    low = middle + 1;
+            }
+            return MeasureGrid(sizes, low);
+        }
+
+        /// <summary>Measures items that start a new row when there is no space for them, like the Flow layout.</summary>
+        private static Size MeasureGrid(Size[] sizes, int width)
+        {
+            int x = 0, row = 0, height = 0;
+            foreach (Size size in sizes)
+            {
+                if (x > 0 && x + size.Width > width)
+                {
+                    height += row;
+                    x = row = 0;
+                }
+                x += size.Width;
+                row = Math.Max(row, size.Height);
+            }
+            return new Size(width, height + row);
+        }
+
+#if WINDOWS
+        // A floating toolbar is moved by its caption.
+        private static int GridGripWidth => 0;
+#else
+        private int GridGripWidth => GripStyle == ToolStripGripStyle.Visible ? 8 : 0;
+
+        /// <summary>Places the buttons of a grid, because the Flow layout of Majorsilence.Forms stretches them.</summary>
+        protected override void LayoutItems()
+        {
+            base.LayoutItems();
+            if (gridColumns == 0)
+                return;
+            int left = Padding.Left + GridGripWidth;
+            int right = Math.Max(left, gridSize.Width - Padding.Right);
+            int x = left, y = Padding.Top, row = 0;
+            foreach (ToolStripItem item in Items.OfType<ToolStripItem>().Where(item => item.Available))
+            {
+                Size size = GetGridItemSize(item, Math.Max(gridLines, gridColumns));
+                if (x > left && x + size.Width > right)
+                {
+                    x = left;
+                    y += row;
+                    row = 0;
+                }
+                item.SetBounds(x, y, size.Width, size.Height);
+                x += size.Width;
+                row = Math.Max(row, size.Height);
+            }
+        }
+#endif
+
+        private void EnterGrid(ToolStripItem item, ButtonData data)
+        {
+            data.OriginalLayout = (item.AutoSize, item.Size, item.Margin);
+            item.Margin = Padding.Empty;
+            if (item is CommandButton or CommandSplitButton)
+            {
+                bool hasImage = item.DisplayStyle != ToolStripItemDisplayStyle.Text;
+                if (gridColumns == 1)
+                {
+                    if (string.IsNullOrEmpty(item.Text) && item.ToolTipText is { Length: > 0 } toolTip)
+                    {
+                        data.IsToolTipShown = true;
+                        item.Text = toolTip;
+                    }
+                    item.DisplayStyle = hasImage ? ToolStripItemDisplayStyle.ImageAndText : ToolStripItemDisplayStyle.Text;
+                    item.TextImageRelation = TextImageRelation.ImageBeforeText;
+                    item.ImageAlign = item.TextAlign = ContentAlignment.MiddleLeft;
+                }
+                else if (hasImage)
+                {
+                    item.DisplayStyle = ToolStripItemDisplayStyle.Image;
+                }
+            }
+            item.AutoSize = false;
+            item.Size = GetGridItemSize(item, Math.Max(gridLines, gridColumns));
+        }
+
+        private static void LeaveGrid(ToolStripItem item, ButtonData data)
+        {
+            if (data.OriginalLayout is not { } original)
+                return;
+            data.OriginalLayout = null;
+            item.Margin = original.Margin;
+            item.AutoSize = original.AutoSize;
+            if (!original.AutoSize)
+                item.Size = original.Size;
+            if (data.IsToolTipShown)
+                item.Text = string.Empty;
+            data.IsToolTipShown = false;
+            if (item is CommandButton or CommandSplitButton)
+                item.ImageAlign = item.TextAlign = ContentAlignment.MiddleCenter;
+        }
+
+        #endregion
 
         /// <summary>Gets the size that shows all buttons, with room to drop buttons on an empty toolbar.</summary>
         internal Size GetBandSize(int width = 0)
         {
+            if (gridColumns > 0)
+                return ArrangeGrid();
 #if WINDOWS
             Size size = GetPreferredSize(new Size(width, 0));
 #else
@@ -671,7 +894,7 @@ namespace DrSounds.WFC
             if (insertionMark < 0)
                 return;
 
-            bool vertical = LayoutStyle == ToolStripLayoutStyle.VerticalStackWithOverflow;
+            bool vertical = LayoutStyle == ToolStripLayoutStyle.VerticalStackWithOverflow || gridColumns == 1;
             ToolStripItem? next = Items.Cast<ToolStripItem>().Skip(insertionMark).FirstOrDefault(IsOnToolBar);
             ToolStripItem? previous = Items.Cast<ToolStripItem>().Take(insertionMark).LastOrDefault(IsOnToolBar);
             Rectangle bounds = next?.Bounds ?? previous?.Bounds ?? DisplayRectangle;
@@ -704,7 +927,7 @@ namespace DrSounds.WFC
             base.WndProc(ref m);
             // Buttons in a floating window work on the first click and leave the focus in the document. While
             // customizing, the dialog stays active. Otherwise a ToolStrip in an inactive window ignores that click.
-            if (m.Msg == WM_MOUSEACTIVATE && (FindForm() is WFCMiniFrame || DockManager is { IsCustomizing: true }))
+            if (m.Msg == WM_MOUSEACTIVATE && (FindForm() is WFCMiniFrame or WFCPaneFrame || DockManager is { IsCustomizing: true }))
                 m.Result = MA_NOACTIVATE;
         }
 
@@ -764,9 +987,11 @@ namespace DrSounds.WFC
         internal void SetItemText(ToolStripItem item, string? text)
         {
             text ??= string.Empty;
+            if (buttons.TryGetValue(item, out ButtonData? data))
+                data.IsToolTipShown = false;
             if (item.Text != text)
                 item.Text = text;
-            if (buttons.TryGetValue(item, out ButtonData? data))
+            if (data is not null)
                 ApplyAppearance(item, data);
         }
 
@@ -851,7 +1076,7 @@ namespace DrSounds.WFC
         {
             ToolStripItem item = style switch
             {
-                WFCToolBarButtonStyle.Separator => new ToolStripSeparator(),
+                WFCToolBarButtonStyle.Separator => new CommandSeparator(),
                 WFCToolBarButtonStyle.DropDown => new CommandSplitButton(),
                 WFCToolBarButtonStyle.Button or WFCToolBarButtonStyle.Check or WFCToolBarButtonStyle.Group
                     or WFCToolBarButtonStyle.CheckGroup => new CommandButton(),
@@ -905,6 +1130,14 @@ namespace DrSounds.WFC
         }
 
         private void ApplyAppearance(ToolStripItem item, ButtonData data)
+        {
+            LeaveGrid(item, data);
+            SetAppearance(item, data);
+            if (gridColumns > 0)
+                EnterGrid(item, data);
+        }
+
+        private void SetAppearance(ToolStripItem item, ButtonData data)
         {
             // Items that the application created itself keep the appearance it gave them.
             if (item is not (CommandButton or CommandSplitButton))

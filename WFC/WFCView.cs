@@ -73,6 +73,82 @@ namespace DrSounds.WFC
         /// <returns>The frame, or null if the view is not in a frame. With MDI, this is not the child window.</returns>
         public WFCFrame? GetParentFrame() => FindForm() is { } form ? form as WFCFrame ?? form.MdiParent as WFCFrame : null;
 
+        private WFCToolSet? tools;
+        private WFCTool? activeTool;
+        private Cursor? cursorWithoutTool;
+
+        /// <summary>
+        /// Gets or sets the tools that the toolbox of the frame shows while this view is active, or null for the
+        /// <see cref="WFCDocTemplate.Tools"/> of the document type. Set this if a document type has views that need different
+        /// tools, or if the tools depend on what the view shows.
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public WFCToolSet? Tools
+        {
+            get => tools;
+            set
+            {
+                if (tools == value)
+                    return;
+                tools = value;
+                WFCFrame? frame = GetParentFrame();
+                frame?.UpdateToolBox();
+                if (frame is { ToolBox: { } toolBox } && frame.GetTools(this) is { } current)
+                    ApplyTool(toolBox.GetActiveTool(current));
+            }
+        }
+
+        /// <summary>
+        /// Gets or sets the tool that the user has chosen in the toolbox for this view and the others with the same tools. This
+        /// is <see cref="WFCTool.Pointer"/> if the frame has no toolbox.
+        /// </summary>
+        /// <exception cref="ArgumentException">The tools of this view do not contain the tool.</exception>
+        /// <remarks>
+        /// For example, compare this with your tools when the user presses a mouse button, and set it to
+        /// <see cref="WFCTool.Pointer"/> after a tool that is only used once.
+        /// </remarks>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public WFCTool ActiveTool
+        {
+            get => activeTool ?? WFCTool.Pointer;
+            set
+            {
+                ArgumentNullException.ThrowIfNull(value);
+                if (GetParentFrame() is { ToolBox: { } toolBox } frame && frame.GetTools(this) is { } current)
+                    toolBox.SetActiveTool(current, value);
+                else
+                    ApplyTool(value);
+            }
+        }
+
+        /// <summary>
+        /// Called when <see cref="ActiveTool"/> has changed. The base implementation shows the <see cref="WFCTool.Cursor"/> of
+        /// the tool over the view. Child controls that have a cursor of their own keep it.
+        /// </summary>
+        protected virtual void OnActiveToolChanged()
+        {
+            if (ActiveTool.Cursor is { } cursor)
+            {
+                cursorWithoutTool ??= Cursor;
+                Cursor = cursor;
+            }
+            else if (cursorWithoutTool is not null)
+            {
+                Cursor = cursorWithoutTool;
+                cursorWithoutTool = null;
+            }
+        }
+
+        internal void ApplyTool(WFCTool tool)
+        {
+            if (ActiveTool == tool)
+                return;
+            activeTool = tool;
+            OnActiveToolChanged();
+        }
+
         /// <summary>The commands that were assigned to items of this view in the designer.</summary>
         internal List<WFCCommandProvider> CommandProviders { get; } = new();
 

@@ -29,7 +29,10 @@ namespace DrSounds.WFC
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
             if (band.Child is WFCToolBarCtrl toolBarCtrl)
+            {
                 toolBarCtrl.PrepareForBand(ToolStripLayoutStyle.Flow);
+                toolBarCtrl.SetGridLimit(0);
+            }
             else
                 band.Child.Dock = DockStyle.None;
 #if !WINDOWS
@@ -77,7 +80,7 @@ namespace DrSounds.WFC
                 : new Size(width > 0 ? width : band.InitialChildSize.Width, band.InitialChildSize.Height);
             fittedSize = size;
             ClientSize = size;
-            band.Child.Bounds = ClientRectangle;
+            PlaceChild();
             fitting = false;
         }
 
@@ -93,7 +96,16 @@ namespace DrSounds.WFC
         {
             base.OnResize(e);
             if (!fitting)
-                band.Child.Bounds = ClientRectangle;
+                PlaceChild();
+        }
+
+        private void PlaceChild()
+        {
+            Rectangle bounds = ClientRectangle;
+            // Windows does not make a window as narrow as two columns, which must not become three.
+            if (band.Child is WFCToolBarCtrl { GridColumns: > 0 } toolBarCtrl)
+                bounds = new Rectangle(Math.Max(0, (bounds.Width - fittedSize.Width) / 2), 0, fittedSize.Width, fittedSize.Height);
+            band.Child.Bounds = bounds;
         }
 
         protected override void OnResizeEnd(EventArgs e)
