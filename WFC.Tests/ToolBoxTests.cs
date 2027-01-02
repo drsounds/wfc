@@ -237,6 +237,7 @@ namespace DrSounds.WFC.Tests
             items = Items();
             Assert.AreSame(toolBox.Pane, ctrl.Parent);
             Assert.IsTrue(toolBox.Pane.IsPaneVisible && toolBox.Visible);
+            Assert.AreEqual(toolBox.Pane.Width, ctrl.Width, "There is no scroll bar.");
             Assert.AreEqual("Pencil", ctrl.Items[1].Text);
             Assert.AreEqual(string.Empty, ctrl.GetButton(1).Text);
             Assert.IsTrue(items[1].Width > toolBox.Pane.ClientSize.Width / 2, "A row for each tool.");

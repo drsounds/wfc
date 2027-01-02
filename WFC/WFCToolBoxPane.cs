@@ -55,6 +55,14 @@ namespace DrSounds.WFC
         {
             Arrange();
             base.OnLayout(e);
+            // The scroll bar may have appeared or disappeared, which changes the width of the rows.
+            Arrange();
+        }
+
+        protected override void OnClientSizeChanged(EventArgs e)
+        {
+            base.OnClientSizeChanged(e);
+            Arrange();
         }
 
         private void ToolBarCtrl_Layout(object? sender, LayoutEventArgs e) => Arrange();
