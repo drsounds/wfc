@@ -71,7 +71,7 @@ namespace is `DrSounds.WFC`.
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="DrSounds.WFC" Version="0.3.3" />
+    <PackageReference Include="DrSounds.WFC" Version="0.3.5" />
   </ItemGroup>
 </Project>
 ```
@@ -734,7 +734,7 @@ For text, XML, and other formats that do not use `CArchive`, read or write
 
 ## Where WFC does less than MFC
 
-This describes version 0.3.3. Check the source before you work around something,
+This describes version 0.3.5. Check the source before you work around something,
 because it may have been added since. If the application needs a feature that is
 missing here, tell the user, and suggest adding it to WFC instead of copying
 large parts of `WFCFrame`.
