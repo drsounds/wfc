@@ -74,6 +74,17 @@ namespace DrSounds.WFC.Tests
                 .Select(button => button.Style == WFCToolBarButtonStyle.Separator ? "-" : button.ToolTipText!).ToArray();
         }
 
+        private static Rectangle[] ItemBounds(WFCToolBarCtrl ctrl)
+        {
+            Application.DoEvents();
+#if !WINDOWS
+            // Majorsilence.Forms arranges the buttons when it paints them, which it does not do without a display.
+            using Bitmap bitmap = new(ctrl.Width, ctrl.Height);
+            ctrl.DrawToBitmap(bitmap, ctrl.ClientRectangle);
+#endif
+            return ctrl.Items.Cast<ToolStripItem>().Select(item => item.Bounds).ToArray();
+        }
+
         private static void Click(WFCFrame frame, WFCTool tool)
         {
             WFCToolBarCtrl ctrl = frame.ToolBox!.ToolBar.ToolBarCtrl;
@@ -241,11 +252,7 @@ namespace DrSounds.WFC.Tests
             Assert.AreEqual(string.Empty, ctrl.Items[1].Text);
             Assert.IsFalse(toolBox.Pane.IsPaneVisible);
 
-            Rectangle[] Items()
-            {
-                Application.DoEvents();
-                return ctrl.Items.Cast<ToolStripItem>().Select(item => item.Bounds).ToArray();
-            }
+            Rectangle[] Items() => ItemBounds(ctrl);
         }
 
         [TestMethod]
@@ -258,10 +265,10 @@ namespace DrSounds.WFC.Tests
             frame.ClientSize = new Size(900, 300);
             Application.DoEvents();
             WFCToolBarCtrl ctrl = frame.ToolBox!.ToolBar.ToolBarCtrl;
-            Assert.IsTrue(ctrl.Items.Cast<ToolStripItem>().All(item => ctrl.ClientRectangle.Contains(item.Bounds)));
+            Assert.IsTrue(ItemBounds(ctrl).All(ctrl.ClientRectangle.Contains));
             Assert.IsTrue(ctrl.Bottom <= frame.GetReBar(DockStyle.Left).Height);
             frame.FloatControlBar(frame.ToolBox.ToolBar, new Point(50, 50));
-            Assert.AreEqual(2, ctrl.Items.Cast<ToolStripItem>().Select(item => item.Bounds.Left).Distinct().Count());
+            Assert.AreEqual(2, ItemBounds(ctrl).Select(bounds => bounds.Left).Distinct().Count());
         }
 
         [TestMethod]

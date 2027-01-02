@@ -67,6 +67,7 @@ Microsoft, Windows, and MFC are trademarks of Microsoft.
 - ✅ 🎨 Menus and toolbars in the Windows Forms designer, with a command for each item
 - ✅ 📝 Form views, scroll views, and dialogs with data exchange (`CFormView`, `CScrollView`, `CDialog`)
 - ✅ 🧰 Customizable rebars and toolbars that dock, float, and remember their layout (`CReBar`, `CToolBar`)
+- ✅ 🖱️ A toolbox with the tools of each document type or view, as columns, a list, or a toolbar
 - ✅ 📌 Dockable panes with tabs, floating windows, and auto hide (`CDockablePane`)
 - ✅ 🎞️ Animations with transitions and keyframes (`CAnimationController`, `CKeyFrame`)
 - ✅ 🖌️ Themes for menus, toolbars, and panes in the look of Office, Visual Studio, and Windows (`CMFCVisualManager`)
@@ -357,6 +358,25 @@ return ProcessShellCommand(commandLine);
   `Icon` of the template. With `true`, Explorer can also print them. An extension that
   belongs to another application stays with it, and `UnregisterShellFileTypes` undoes
   the registration.
+- To register only some document types, call `RegisterShellFileType()` of their templates
+  instead, for example when the user agrees to it. `UnregisterShellFileType()` removes one,
+  and `IsShellFileTypeRegistered()` tells whether Windows has it for this application.
+  `FileTypeName` is the name in Explorer if it is not the `Title`, and `ContentType` the
+  MIME type:
+
+  ```csharp
+  WFCDocTemplate drawing = new WFCMultiDocTemplate<DrawingDocument, DrawingView>
+  {
+      Icon = drawingIcon,
+      Title = "Drawing",
+      Description = "A drawing",
+      FileExtension = ".drawing",
+      FileTypeName = "Contoso Drawing",
+      ContentType = "application/x-contoso-drawing"
+  };
+  AddDocTemplate(drawing);
+  drawing.RegisterShellFileType();
+  ```
 - `EnableShellOpen` makes Explorer open files in the application that is already
   running. Call it before `RegisterShellFileTypes`.
 - `/p file` and `/pt file printer` print a file and exit. Derive from
@@ -683,6 +703,66 @@ Users can do the following without any code in the application:
 The layout of the panes is saved with the toolbars. While the focus is in a
 pane, the pane comes first on the command route: handle commands with its
 `CommandMap`, and Cut, Copy, Paste, and Undo act on its focused text box.
+
+### Add a toolbox
+
+![The example with the toolbox in two columns, as a list, and as a horizontal toolbar](https://raw.githubusercontent.com/drsounds/wfc/HEAD/docs/toolbox.png)
+
+A toolbox shows the tools of the active document type, like those of Microsoft Paint.
+Give the template some tools, and the frame gets a toolbox at the left side, which
+changes when the user activates another document:
+
+```csharp
+public static class Tools
+{
+    public static readonly WFCTool Pencil = new("Pencil", "Pencil", pencilImage)
+    {
+        Description = "Draw a freehand line",   // For the status bar.
+        Cursor = Cursors.Cross
+    };
+    public static readonly WFCTool Line = new("Line", "Line", lineImage);
+}
+
+AddDocTemplate(new WFCMultiDocTemplate<DrawingDocument, DrawingView>
+{
+    // ...
+    Tools = { Tools.Pencil, WFCTool.Separator, Tools.Line }
+});
+```
+
+Every set of tools starts with `WFCTool.Pointer`, which is active until the user
+chooses another. The view uses `ActiveTool`:
+
+```csharp
+protected override void OnMouseDown(MouseEventArgs e)
+{
+    base.OnMouseDown(e);
+    if (ActiveTool == Tools.Pencil)
+        StartLine(e.Location);
+    // A tool that is used once ends with: ActiveTool = WFCTool.Pointer;
+}
+```
+
+- The view shows the `Cursor` of the tool. Override `OnActiveToolChanged` to do more.
+- Set `Tools` of a view if it needs other tools than its document type, also while it
+  is open.
+- The documents of a type share the active tool, and each type remembers its own.
+- `Command` of a tool chooses it from a menu or with a key, for example with
+  `AddMenuCommand(menu, Tools.Pencil.Command, "&Pencil")`.
+- The first argument of a tool identifies it in the saved layout, so keep it stable.
+
+The user right-clicks the toolbox to choose a layout: **Two Columns**, a **List** with
+names in a dockable pane, like the Toolbox of Visual Studio, or a **Horizontal
+Toolbar** or **Vertical Toolbar** with a single row. It docks, floats, and hides like other
+toolbars and panes, and **Customize** edits its tools, separately for each document type.
+The frame saves all of this.
+
+To choose the first layout, or to show a toolbox that only has the pointer, call
+`EnableToolBox` in the constructor of the frame:
+
+```csharp
+EnableToolBox().SetLayout(WFCToolBoxLayout.SingleRow, DockStyle.Top);
+```
 
 ### 7. Choose a theme
 

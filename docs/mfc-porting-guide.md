@@ -137,7 +137,7 @@ Each step builds, and can be checked before the next one:
 | `CDocument::OnCloseDocument`, `SaveModified` | `WFCFrame.CloseDocument(document)` |
 | `CFrameWnd::GetActiveView`, `GetActiveDocument` | The same methods of `WFCFrame` |
 | `CCommandLineInfo`, `ParseCommandLine`, `ProcessShellCommand` | `WFCCommandLineInfo` and the same methods of `WFCApp`; see [Files at startup](#files-at-startup) |
-| `EnableShellOpen`, `RegisterShellFileTypes(TRUE)` | The same methods of `WFCApp`, for the current user and without DDE. `FileTypeId` of the template is `regFileTypeId` |
+| `EnableShellOpen`, `RegisterShellFileTypes(TRUE)` | The same methods of `WFCApp`, for the current user and without DDE. `FileTypeId` of the template is `regFileTypeId`. `RegisterShellFileType` of a template registers only that type |
 | `m_pMainWnd->DragAcceptFiles()` | `DragAcceptFiles()` in the constructor of the frame |
 | `CRecentFileList` | Not in WFC. Call `OpenDocument` for the chosen file |
 | `GetDocument()` | `(MyDocument)Document` |
