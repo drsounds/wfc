@@ -20,6 +20,7 @@ namespace DrSounds.WFC.Example
         {
             Controls.Add(textBox);
             textBox.TextChanged += textBox_TextChanged;
+            textBox.MouseUp += textBox_MouseUp;
 
             // Like an MFC message map with ON_COMMAND and ON_UPDATE_COMMAND_UI.
             CommandMap
@@ -99,6 +100,30 @@ namespace DrSounds.WFC.Example
             document.Content = textBox.Text;
             document.SetModified();
             document.UpdateAllViews(this);
+        }
+
+        /// <summary>Uses the tool that the user has chosen in the toolbox.</summary>
+        private void textBox_MouseUp(object? sender, MouseEventArgs e)
+        {
+            if (e.Button != MouseButtons.Left || textBox.SelectionLength > 0)
+                return;
+            if (ActiveTool == DrawingTools.InsertDate)
+            {
+                textBox.SelectedText = $"{DateTime.Today:d}";
+                // A tool that is used once.
+                ActiveTool = WFCTool.Pointer;
+            }
+            else if (ActiveTool == DrawingTools.DeleteWord)
+            {
+                string text = textBox.Text;
+                int start = textBox.SelectionStart, end = start;
+                while (start > 0 && !char.IsWhiteSpace(text[start - 1]))
+                    start--;
+                while (end < text.Length && !char.IsWhiteSpace(text[end]))
+                    end++;
+                textBox.Select(start, end - start);
+                textBox.SelectedText = "";
+            }
         }
 
         private void RefreshContent()

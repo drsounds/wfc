@@ -8,6 +8,7 @@ namespace DrSounds.WFC
     internal static class WFCShellFileTypes
     {
         private const string ClassesPath = @"Software\Classes";
+        private const string ContentTypeName = "Content Type";
         private const int SHCNE_ASSOCCHANGED = 0x08000000;
 
         [DllImport("shell32.dll")]
@@ -50,7 +51,7 @@ namespace DrSounds.WFC
             foreach (WFCDocTemplate template in templates)
             {
                 string typeId = template.FileTypeId;
-                Set(typeId, null, template.Title);
+                Set(typeId, null, template.FileTypeName);
                 if (SaveIcon(template, iconDirectory) is { } iconPath)
                     Set($@"{typeId}\DefaultIcon", null, $"\"{iconPath}\",0");
                 Set($@"{typeId}\shell\open\command", null, $"\"{program}\" {(shellOpen ? "/dde " : string.Empty)}\"%1\"");
@@ -66,6 +67,8 @@ namespace DrSounds.WFC
                 {
                     if (current?.GetValue(null) is not string { Length: > 0 })
                         Set(extension, null, typeId);
+                    if (template.ContentType is { } contentType && current?.GetValue(ContentTypeName) is null)
+                        Set(extension, ContentTypeName, contentType);
                 }
                 Set($@"{extension}\OpenWithProgids", typeId, string.Empty);
             }
@@ -93,11 +96,27 @@ namespace DrSounds.WFC
                 if (extension is null)
                     continue;
                 if (extension.GetValue(null) as string == typeId)
+                {
                     extension.DeleteValue(string.Empty, false);
+                    if (template.ContentType is { } contentType && extension.GetValue(ContentTypeName) as string == contentType)
+                        extension.DeleteValue(ContentTypeName, false);
+                }
                 using RegistryKey? programs = extension.OpenSubKey("OpenWithProgids", true);
                 programs?.DeleteValue(typeId, false);
             }
             SHChangeNotify(SHCNE_ASSOCCHANGED, 0, 0, 0);
+        }
+
+        /// <summary>Gets whether the current user has the file type, and it opens with this program.</summary>
+        public static bool IsRegistered(WFCDocTemplate template)
+        {
+            string typeId = template.FileTypeId;
+            using RegistryKey? open = Registry.CurrentUser.OpenSubKey($@"{ClassesPath}\{typeId}\shell\open\command");
+            using RegistryKey? programs = Registry.CurrentUser.OpenSubKey(
+                $@"{ClassesPath}\{template.FileExtension.ToLowerInvariant()}\OpenWithProgids");
+            return Environment.ProcessPath is { } program && programs?.GetValue(typeId) is not null
+                && open?.GetValue(null) is string command
+                && command.StartsWith($"\"{program}\" ", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>Writes the icon to a file, because Windows cannot read it from a .NET resource.</summary>
@@ -143,6 +162,8 @@ namespace DrSounds.WFC
         public static void Unregister(IEnumerable<WFCDocTemplate> templates)
         {
         }
+
+        public static bool IsRegistered(WFCDocTemplate template) => false;
     }
 }
 #endif

@@ -82,5 +82,11 @@ namespace DrSounds.WFC
 
         /// <summary>The keys of the buttons, or null if the user has not changed them.</summary>
         public List<string>? Buttons { get; set; }
+
+        /// <summary>The layout of the toolbox, or null for other bars.</summary>
+        public WFCToolBoxLayout? ToolBoxLayout { get; set; }
+
+        /// <summary>The keys of the buttons for each set of tools that the user has changed, or null for other bars.</summary>
+        public Dictionary<string, List<string>>? ToolSets { get; set; }
     }
 }

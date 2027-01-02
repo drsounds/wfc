@@ -13,7 +13,9 @@ namespace DrSounds.WFC.Example
             {
                 Icon = SystemIcons.Application,
                 Title = "Example Document",
-                Description = "An example document type"
+                Description = "An example document type",
+                // The toolbox shows these after the pointer while a document of this type is active.
+                Tools = { DrawingTools.InsertDate, DrawingTools.DeleteWord }
             };
             AddDocTemplate(exampleDocTemplate);
             AddDocTemplate(new WFCMultiDocTemplate<ContactDocument, ContactView>
@@ -29,6 +31,26 @@ namespace DrSounds.WFC.Example
                 Title = "Animation",
                 Description = "A rectangle that is animated with keyframes",
                 FileExtension = ".animation"
+            });
+
+            AddDocTemplate(new WFCMultiDocTemplate<DrawingDocument, DrawingView>
+            {
+                Icon = SystemIcons.Application,
+                Title = "Drawing",
+                Description = "Shapes that are drawn with the tools of the toolbox",
+                FileExtension = ".drawing",
+                // What Windows registers for the type with RegisterShellFileType.
+                FileTypeName = "WFC Example Drawing",
+                ContentType = "application/x-wfc-example-drawing",
+                Tools =
+                {
+                    DrawingTools.Pencil,
+                    DrawingTools.Eraser,
+                    WFCTool.Separator,
+                    DrawingTools.Line,
+                    DrawingTools.Rectangle,
+                    DrawingTools.Ellipse
+                }
             });
 
             // Loads the plugins in the Plugins folder. The user manages them in Tools > Preferences.

@@ -253,6 +253,7 @@ namespace DrSounds.WFC
             if (disposing)
             {
                 components.Dispose();
+                ToolBox?.Dispose();
                 DisposeMenus();
                 // These may not be on the frame.
                 standardMenu.Strip.Dispose();
@@ -837,6 +838,7 @@ namespace DrSounds.WFC
             // An MDI frame changes its menu when it activates a window.
             if (!IsMdiContainer)
                 UpdateMenu();
+            UpdateToolBox();
             foreach (IGrouping<WFCDocument, WFCHost> hosts in DocumentHosts.Where(host => host.Tag is WFCDocument)
                 .GroupBy(host => (WFCDocument)host.Tag!))
             {

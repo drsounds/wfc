@@ -146,7 +146,10 @@ namespace DrSounds.WFC
             }
             InitializeTemplateMenus();
             if (!DesignMode)
+            {
                 App?.AttachFrame(this);
+                InitializeToolBox();
+            }
             dockManager.Initialize(DesignMode ? null : BarStatePath);
 #if !WINDOWS
             if (base.MainMenuStrip is { } menu)

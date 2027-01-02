@@ -405,7 +405,8 @@ namespace DrSounds.WFC
         /// <summary>Adds an item for each pane that shows or hides it.</summary>
         public void AddMenuItems(ToolStripItemCollection items)
         {
-            foreach (WFCDockablePane pane in panes)
+            // The toolbox is listed with the toolbars.
+            foreach (WFCDockablePane pane in panes.Where(pane => pane is not WFCToolBoxPane))
             {
                 ToolStripMenuItem item = new(pane.Text.Replace("&", "&&")) { Checked = pane.IsPaneVisible };
                 item.Click += (_, _) => Show(pane, !pane.IsPaneVisible, !pane.IsPaneVisible);

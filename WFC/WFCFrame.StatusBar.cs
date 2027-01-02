@@ -124,6 +124,8 @@ namespace DrSounds.WFC
         {
             if (messageStrings.TryGetValue(commandId, out (string, string?) message))
                 return message;
+            if (ToolBox?.Tools.Find(commandId) is { } tool)
+                return (tool.Description ?? tool.Text, tool.Text);
             return GetStandardMessageString(commandId) is { } standard ? Split(standard, null) : null;
         }
 
